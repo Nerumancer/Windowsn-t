@@ -5,7 +5,7 @@ It comes in two sizes: **32-bit** for old machines and **64-bit** for newer ones
 It is built on Gentoo, because why make it easy.
 It is a small tribute to [loss32](https://loss32.org/): cursed, funny, and easy to install on old laptops.
 
-First planned test release: **0.1**.
+First planned test release: **0.1**, as bootable ISO files.
 
 ## What you see
 
@@ -49,13 +49,14 @@ There is no Linux desktop environment. Xorg only draws. Wine's ReactOS shell is 
 
 ## How it ships
 
-No multi-gigabyte ISO. The project stays small, and the heavy files are trimmed and then downloaded or copied.
+The release is a bootable **ISO** per target, not a multi-gigabyte one.
 
-- **Small live installer image.** Tens of megabytes, not gigabytes. It boots to a graphical installer styled like an old Windows Setup. The installer detects the CPU and picks the matching target by default. A 64-bit machine can also choose `x86` for the extra curse. The user picks a disk, clicks Install, and the rest uses good defaults. No compiling, no package choices.
-- **Trimmed system bundle.** Kernel, base, Xorg, Wine, the ReactOS shell, fonts, drivers for common hardware, and the updater. Target: a few hundred megabytes.
-- **Tiny project repo.** Gentoo configs, build scripts, patches, installer source, updater source, and shell glue.
+- **Install ISO (`x86` and `amd64`):** one ISO file per target, a few hundred megabytes, not gigabytes. It boots from a USB stick or a CD/DVD. The same file works in both cases. It holds the retro graphical installer and the trimmed system bundle, so the install needs no network. The installer checks that the target fits the CPU, the user picks a disk, clicks Install, and the rest uses good defaults.
+- **Boot support:** the `amd64` ISO boots on BIOS and UEFI machines. The `x86` ISO boots on BIOS machines, which is what early 32-bit hardware uses.
+- **System bundle in the release:** the same trimmed system as an archive. The updater desklet uses it.
+- **Tiny project repo:** Gentoo configs, build scripts, patches, installer source, updater source, and shell glue.
 
-The fast computer compiles everything once and publishes the trimmed bundles and the installer image as GitHub Releases. The laptops only download or copy. Exact sizes are unknown until the first build.
+The fast computer compiles everything once and publishes the ISOs and bundles as GitHub Releases. The laptops only download the ISO or copy it to a USB stick. Exact sizes are unknown until the first build.
 
 ## Trimmed to the bone
 
@@ -76,7 +77,7 @@ The system updates itself from GitHub Releases of this repository.
 - **Windowsn't Update** is a small Win32 desklet on the Wine desktop. It looks like an old Windows Update window. It ships already installed on the desktop.
 - It checks the latest GitHub release when clicked, and on a schedule.
 - When a new version exists, it shows the version and the release notes. One click starts the update.
-- The front end downloads and verifies the new bundle. A small Linux helper with root rights swaps the system files. User files in the home folder stay.
+- The front end downloads and verifies the new system bundle from the release. A small Linux helper with root rights swaps the system files. User files in the home folder stay.
 - Updates replace the whole system: Linux base, kernel, Xorg, Wine, the ReactOS shell, and the updater itself. Not only one app.
 - The old system stays available, so a bad update can roll back.
 
@@ -91,22 +92,23 @@ The system updates itself from GitHub Releases of this repository.
 - [ ] Fix what breaks, one problem at a time.
 - [ ] Put a terminal and `fastfetch` on the desktop.
 - [ ] Write the updater desklet and its root helper. Test the full update path from one test release to the next.
-- [ ] Write the graphical installer and build the small live installer image.
-- [ ] Test both targets in a virtual machine and on real hardware when possible.
-- [ ] When the system is ready to test, tag release **0.1** and publish the installer image and the trimmed bundles on GitHub Releases.
+- [ ] Write the graphical installer.
+- [ ] Build the bootable install ISOs, one per target, with the installer and the trimmed bundle inside.
+- [ ] Test both ISOs in a virtual machine and on real hardware when possible.
+- [ ] When the system is ready to test, tag release **0.1** and publish the ISOs and system bundles on GitHub Releases.
 - [ ] Optional polish: Start menu entries, icons, retro wallpaper, boot splash.
 
 ## Decisions so far
 
 - **Base:** Gentoo. It has official `x86` and `amd64` ports, so one set of tools covers both targets. It is source-based and minimal by design, which fits a desktop built from the ground up. The cost is compile time; build on a faster machine and ship the result.
 - **Targets:** `x86` (i686 with SSE2) and `amd64` (generic x86-64 baseline). No native CPU tuning.
-- **Hardware:** generic bundles for broad x86 coverage. No per-machine builds or machine lists.
+- **Hardware:** generic builds for broad x86 coverage. No per-machine builds or machine lists.
+- **Release format:** bootable ISO, one per target, for USB sticks and CD/DVD. Offline install, with the trimmed system bundle inside the ISO. Release also carries the system bundle archive for the updater.
 - **Ease of use:** graphical installer with good defaults. Install in a few clicks. No compiling on the target.
 - **Size:** trimmed hard; no compiler, no package manager, no docs on the target. Target: a few hundred megabytes.
-- **Shipping:** small live installer image and trimmed prebuilt bundles as GitHub Release assets. No multi-gigabyte ISOs.
-- **Installer:** graphical, retro styled, acts like an old Windows Setup. It detects the CPU and defaults to the matching target.
+- **Installer:** graphical, retro styled, acts like an old Windows Setup. It checks the target against the CPU and defaults to the matching one.
 - **Updates:** `Windowsn't Update`, a Win32 desklet on the Wine desktop, plus a small root helper. It checks and installs from GitHub Releases, keeps home files, and keeps the old system for rollback.
-- **First release:** 0.1, when the system is ready to test.
+- **First release:** 0.1, when the system is ready to test. Assets: `x86` ISO, `amd64` ISO, and the system bundles.
 - **Display:** Xorg, not Mutter. Mutter is heavy for old hardware.
 - **Wine:** built from Gentoo's Wine packages (`app-emulation/wine-vanilla` or `app-emulation/wine-staging`). The `x86` target uses 32-bit Wine only. The `amd64` target uses 64-bit Wine with 32-bit support, so it runs 32-bit and 64-bit Windows apps. Gentoo's `wow64` build flag is an option for later.
 - **Shell:** ReactOS `explorer.exe` and `shell32.dll` on Wine, 32-bit files on both targets. This is the experimental part. Expect breakage.
