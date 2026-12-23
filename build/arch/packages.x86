@@ -58,7 +58,11 @@ fontconfig
 libglvnd
 libpng
 libjpeg-turbo
+# libxml2-legacy gives libxml2.so.2: the Arch Linux 32 mesa 23.0.3 DRI drivers
+# (swrast) link that soname, but current libxml2 only ships libxml2.so.16.
+# Without it the software GL driver does not load and Wine's desktop hangs.
 libxml2
+libxml2-legacy
 libxslt
 libunwind
 libcap

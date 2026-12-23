@@ -101,11 +101,21 @@ the new root. The x86 ISO boots on BIOS machines only.
        /usr/lib/windowsnt/boot/initramfs.img <kernel-version>
    ```
 
+   The `x86` build adds `--filesystems "ext4"` and an `--add-drivers` list
+   (storage controllers, USB storage, `ext4`, `vfat`, `exfat`, `ntfs3`, `udf`,
+   `squashfs`, `overlay`, `loop`, `virtio`). Arch Linux 32 ships dracut 111,
+   whose automatic all-drivers step installs nothing there; without the list
+   the initramfs had no `ext4` and an installed system stopped at
+   "Failed to mount /sysroot".
+
 7. Runs `build/prune.sh` (removes the build-only packages, pacman, docs,
    headers, static libraries and unused firmware/modules) and then
    `build/mk-iso.sh <arch> <version>`. The ISO tools (`squashfs-tools`,
-   `libisoburn`, `mtools`) stay installed because `mk-iso.sh` runs after
-   `prune.sh`.
+   `libisoburn`, `mtools`, and `cdrtools` on `x86`) stay installed because
+   `mk-iso.sh` runs after `prune.sh`. On `x86`, `grub-mkrescue` runs with an
+   `--xorriso` wrapper that builds the BIOS El Torito image with `mkisofs`
+   from cdrtools, because the Arch Linux 32 `xorriso` crashes when it writes
+   the ISO.
 
 The live system uses systemd: `mk-iso.sh` sets an autologin drop-in for
 `getty@tty1` (root) and enables `serial-getty@ttyS0`; `/root/.bash_profile`
@@ -133,12 +143,26 @@ python3 build/qtest.py stop
 
 It needs `qemu-system-x86_64`, `magick` (ImageMagick) and KVM.
 
+## 4. Release build on GitHub Actions
+
+`.github/workflows/release.yml` builds both ISOs on `ubuntu-24.04` runners
+with `build/ci-build.sh <arch> <version> <out-dir>`. That script downloads the
+Arch Linux bootstrap, makes the Arch Linux build root (and, for `x86`, the
+Arch Linux 32 root), runs `build/build.sh` there and copies the ISO and the
+system bundle out.
+
+The workflow starts on a `v*` tag push, or by hand (Actions → Release → Run
+workflow) with a `tag` input. The two build jobs upload the ISO and the system
+bundle to the release with that tag. A last job writes `SHA256SUMS` from the
+checksums of all four files. The release must exist before the upload.
+
 ## Known gaps
 
-- The `amd64` test ISO for 0.1 is built and boots in QEMU (BIOS): live install and
-  first boot of the installed system work. No UEFI boot test and no real-hardware
-  test.
-- The x86 target has never been built in any form.
+- The `amd64` ISO is built and tested in QEMU (BIOS): live install and first
+  boot of the installed system work. The CI build uses the same script. No
+  UEFI boot test and no real-hardware test.
+- The `x86` ISO is built and tested in QEMU (BIOS): live boot, install and
+  first boot of the installed system work. No real-hardware test.
 - Folder windows of the ReactOS shell and the desktop right-click menu are not
   checked yet.
 - The full update path (one GitHub release to the next) is not tested yet.

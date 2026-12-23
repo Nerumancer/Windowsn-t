@@ -1,0 +1,100 @@
+name: Release
+
+# Builds the two 0.1 ISOs (amd64 and x86) and attaches them, with the system
+# bundles and SHA256SUMS, to the GitHub release with the same tag.
+# Start it by hand on an existing release (workflow_dispatch), or push a v* tag.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag, for example v0.1"
+        required: true
+        default: "v0.1"
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: ISO (${{ matrix.arch }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [amd64, x86]
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pick a disk with free space
+        id: disk
+        run: |
+          base=/var/tmp
+          if [ -d /mnt ] && [ "$(df -Pk /mnt | awk 'NR==2 {print $4}')" -gt "$(df -Pk /var/tmp | awk 'NR==2 {print $4}')" ]; then
+            base=/mnt
+          fi
+          df -h "$base"
+          sudo mkdir -p "$base/wn-out"
+          sudo chown "$(id -u):$(id -g)" "$base/wn-out"
+          echo "out=$base/wn-out" >> "$GITHUB_OUTPUT"
+      - name: Build
+        env:
+          OUT: ${{ steps.disk.outputs.out }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          ver="${TAG#v}"
+          sudo -E bash build/ci-build.sh "$ARCH" "$ver" "$OUT"
+          sudo chown -R "$(id -u):$(id -g)" "$OUT"
+          ls -lh "$OUT"
+          (cd "$OUT" && sha256sum "windowsnt-$ver-$ARCH.iso" "windowsnt-$ver-$ARCH-system.tar.zst" > "sums-$ARCH.txt")
+          cat "$OUT/sums-$ARCH.txt"
+      - name: Check that the release exists
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null
+      - name: Upload ISO and system bundle
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OUT: ${{ steps.disk.outputs.out }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          ver="${TAG#v}"
+          gh release upload "$TAG" \
+            "$OUT/windowsnt-$ver-$ARCH.iso" \
+            "$OUT/windowsnt-$ver-$ARCH-system.tar.zst" \
+            --repo "$GITHUB_REPOSITORY" --clobber
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sums-${{ matrix.arch }}
+          path: ${{ steps.disk.outputs.out }}/sums-${{ matrix.arch }}.txt
+          retention-days: 1
+          if-no-files-found: error
+
+  publish:
+    name: Checksums
+    needs: build
+    runs-on: ubuntu-24.04
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: sums-*
+          path: sums
+          merge-multiple: true
+      - name: Upload SHA256SUMS
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cat sums/sums-*.txt > SHA256SUMS
+          cat SHA256SUMS
+          gh release upload "$TAG" SHA256SUMS --repo "$GITHUB_REPOSITORY" --clobber

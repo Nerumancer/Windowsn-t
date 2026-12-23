@@ -316,7 +316,7 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     y = wa.top + 16;
     if (x < 0) x = 0;
 
-    hwnd = CreateWindowExA(WS_EX_TOPMOST, wc.lpszClassName, "Windowsn't Update",
+    hwnd = CreateWindowA(WS_EX_TOPMOST, wc.lpszClassName, "Windowsn't Update",
                            WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
                            x, y, 340, 240, NULL, NULL, hi, NULL);
     if (!hwnd) return 1;

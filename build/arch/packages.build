@@ -16,9 +16,11 @@ xz
 mingw-w64-gcc
 # ReactOS archive extraction
 libarchive
-# Kernel initramfs and ISO tools
+# Kernel initramfs and ISO tools (mk-iso.sh keeps squashfs-tools, libisoburn,
+# mtools and cdrtools: mkisofs writes the x86 BIOS ISO)
 cpio
 dracut
 squashfs-tools
 libisoburn
 mtools
+cdrtools

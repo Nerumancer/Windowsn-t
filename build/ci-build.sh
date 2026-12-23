@@ -1,0 +1,70 @@
+#!/bin/bash
+# Build one Windowsn't ISO on a Debian/Ubuntu CI machine (for example a GitHub
+# Actions ubuntu-24.04 runner), as root, without an Arch Linux host. It makes
+# an Arch Linux bootstrap chroot (and, for x86, an Arch Linux 32 root inside
+# it), runs build/build.sh there and copies the results to <out-dir>.
+#   usage: build/ci-build.sh <amd64|x86> <version> <out-dir>
+set -euo pipefail
+ARCH=${1:-}
+VERSION=${2:-}
+OUT=${3:-}
+case "$ARCH" in amd64|x86) ;; *) echo "usage: ci-build.sh <amd64|x86> <version> <out-dir>" >&2; exit 2 ;; esac
+[ -n "$VERSION" ] && [ -n "$OUT" ] || { echo "usage: ci-build.sh <amd64|x86> <version> <out-dir>" >&2; exit 2; }
+[ "$(id -u)" = 0 ] || { echo "error: ci-build.sh must run as root" >&2; exit 1; }
+REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+BOOT_URL=https://geo.mirror.pkgbuild.com/iso/latest/archlinux-bootstrap-x86_64.tar.zst
+die() { echo "error: $*" >&2; exit 1; }
+
+mkdir -p "$OUT"
+OUT=$(cd "$OUT" && pwd)
+# The build root lives on the same filesystem as the output directory, so the
+# caller can pick a disk with enough free space.
+WORK=$(mktemp -d "$OUT/.work.XXXXXX")
+cleanup() {
+    umount -R "$WORK" 2>/dev/null || true
+    rm -rf "$WORK"
+}
+trap cleanup EXIT
+
+echo "== Arch Linux bootstrap =="
+cd "$WORK"
+curl -fL --retry 3 --connect-timeout 20 -o bootstrap.tar.zst "$BOOT_URL"
+tar --zstd -xf bootstrap.tar.zst
+BOOT=$WORK/root.x86_64
+[ -x "$BOOT/usr/bin/pacman" ] || die "the bootstrap has no pacman"
+cp -L /etc/resolv.conf "$BOOT/etc/resolv.conf"
+mount --rbind /dev "$BOOT/dev"
+mount -t proc proc "$BOOT/proc"
+mount -t sysfs sys "$BOOT/sys"
+cp -a "$REPO" "$BOOT/repo"
+
+if [ "$ARCH" = amd64 ]; then
+    echo "== build amd64 =="
+    chroot "$BOOT" /bin/bash -c "
+        set -e
+        pacman-key --init
+        pacman-key --populate archlinux
+        pacman -Syu --noconfirm
+        cd /repo && bash build/build.sh amd64 $VERSION
+    "
+    RES=$BOOT/tmp/wn-iso
+else
+    echo "== Arch Linux 32 root =="
+    chroot "$BOOT" /bin/bash -c "cd /repo && bash build/arch/mkroot32.sh /srv/wn-x86"
+    X=$BOOT/srv/wn-x86
+    [ -x "$X/usr/bin/pacman" ] || die "the Arch Linux 32 root has no pacman"
+    cp -a "$REPO" "$X/repo"
+    mount --rbind /dev "$X/dev"
+    mount -t proc proc "$X/proc"
+    mount -t sysfs sys "$X/sys"
+    echo "== build x86 =="
+    chroot "$X" /bin/bash -c "cd /repo && bash build/build.sh x86 $VERSION"
+    RES=$X/tmp/wn-iso
+fi
+
+for f in "windowsnt-$VERSION-$ARCH.iso" "windowsnt-$VERSION-$ARCH-system.tar.zst"; do
+    [ -s "$RES/$f" ] || die "missing build output: $f"
+    cp -f "$RES/$f" "$OUT/$f"
+done
+echo "== done =="
+ls -lh "$OUT/windowsnt-$VERSION-$ARCH.iso" "$OUT/windowsnt-$VERSION-$ARCH-system.tar.zst"
