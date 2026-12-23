@@ -88,11 +88,11 @@ The system updates itself from GitHub Releases of this repository.
 - [ ] Trim the system: no compiler, no package manager, no docs, unused drivers removed, binaries stripped.
 - [ ] Build Wine on each target.
 - [ ] Run simple Windows apps: 32-bit apps on both targets, plus 64-bit apps on `amd64`.
-- [ ] Start ReactOS `explorer.exe` as the session shell instead of a Linux desktop.
+- [x] Start ReactOS `explorer.exe` as the session shell instead of a Linux desktop. (Tested in the amd64 build container only. The Start menu does not open yet.)
 - [ ] Fix what breaks, one problem at a time.
-- [ ] Put a terminal and `fastfetch` on the desktop.
+- [x] Put a terminal and `fastfetch` on the desktop. (The xterm launchers work in the amd64 test desktop. `fastfetch` itself was not seen running yet.)
 - [ ] Write the updater desklet and its root helper. Test the full update path from one test release to the next.
-- [ ] Write the graphical installer.
+- [x] Write the graphical installer. (Source written and compiled. Not tested on a live system yet.)
 - [ ] Build the bootable install ISOs, one per target, with the installer and the trimmed bundle inside.
 - [ ] Test both ISOs in a virtual machine and on real hardware when possible.
 - [ ] When the system is ready to test, tag release **0.1** and publish the ISOs and system bundles on GitHub Releases.
@@ -125,10 +125,12 @@ What is in this repository now:
 - The Win32 installer source (`src/setup/`) and the updater desklet source (`src/updater/`).
 - The installer backend, session scripts, update helper and its OpenRC service (`system/`).
 - A QEMU test helper (`build/qtest.py`).
+- Build steps for all of the above in `build/README.md`.
 
 What was tested so far, on the amd64 build environment under a virtual X display (not from a finished ISO):
 
-- Wine 11.23 with the two patches starts ReactOS `explorer.exe` as the desktop. The taskbar, desktop icons, a right-click menu, the updater window and the xterm launchers work.
+- Wine 11.23 with the two patches starts ReactOS `explorer.exe` as the desktop. The taskbar, desktop icons, the updater window and the xterm launchers work.
+- The desktop right-click menu opens only as an empty black box.
 - The Start menu does not open yet. The shell DLLs are not registered for COM yet.
 - The x86 target is not built yet. The x86 package build stopped with an error.
 - No ISO has been built, installed or booted.
