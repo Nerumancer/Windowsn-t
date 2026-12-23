@@ -2,14 +2,14 @@
 # Build the Windowsn't system bundle, live squashfs and bootable ISO for one
 # target, inside a prepared Arch Linux (amd64) or Arch Linux 32 (x86) build
 # root. The repository must be at /repo in that root (or set REPO).
-#   usage: build/build.sh <amd64|x86> [version]
+#   usage: bash build/build.sh <amd64|x86> [version]
 # Output: /tmp/wn-iso/windowsnt-<version>-<arch>.iso
 #         /tmp/wn-iso/windowsnt-<version>-<arch>-system.tar.zst
 #         /tmp/wn-iso/SHA256SUMS
 set -euo pipefail
 ARCH=${1:-amd64}
 VERSION=${2:-0.1}
-case "$ARCH" in amd64|x86) ;; *) echo "usage: build.sh <amd64|x86> [version]" >&2; exit 2 ;; esac
+case "$ARCH" in amd64|x86) ;; *) echo "usage: build/build.sh <amd64|x86> [version]" >&2; exit 2 ;; esac
 [ "$(id -u)" = 0 ] || { echo "error: run as root in the build root" >&2; exit 1; }
 REPO=${REPO:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}
 WORK=/var/tmp/wn-build
@@ -118,7 +118,7 @@ dracut --force --no-hostonly --no-hostonly-cmdline \
 ls -lh /usr/lib/windowsnt/boot/
 
 echo "== trim =="
-"$REPO/build/prune.sh"
+bash "$REPO/build/prune.sh"
 
 echo "== ISO =="
-"$REPO/build/mk-iso.sh" "$ARCH" "$VERSION"
+bash "$REPO/build/mk-iso.sh" "$ARCH" "$VERSION"

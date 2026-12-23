@@ -25,7 +25,7 @@ Inside the chroot:
 pacman-key --init
 pacman-key --populate archlinux
 pacman -Syu --noconfirm
-cd /repo && build/build.sh amd64 0.1
+cd /repo && bash build/build.sh amd64 0.1
 ```
 
 Without `arch-chroot`, mount `/proc`, `/sys` and `/dev` into `root.x86_64`
@@ -37,7 +37,7 @@ before deleting the root.
 On the same x86_64 Arch Linux host or container, as root:
 
 ```sh
-build/arch/mkroot32.sh /srv/wn-x86
+bash build/arch/mkroot32.sh /srv/wn-x86
 cp -a /path/to/Windowsn-t /srv/wn-x86/repo
 arch-chroot /srv/wn-x86
 ```
@@ -45,7 +45,7 @@ arch-chroot /srv/wn-x86
 Inside the chroot:
 
 ```sh
-cd /repo && build/build.sh x86 0.1
+cd /repo && bash build/build.sh x86 0.1
 ```
 
 `mkroot32.sh` needs `pacman` on the host. It installs `base` from
