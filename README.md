@@ -116,7 +116,22 @@ The system updates itself from GitHub Releases of this repository.
 
 ## Status
 
-Planning only. Nothing is built or tested yet. The first test release is planned as 0.1.
+Work in progress. Release 0.1 is not out yet, and no ISO or system bundle exists yet.
+
+What is in this repository now:
+
+- Gentoo build configuration, trimming and ISO scripts for both targets (`build/`).
+- Two small Wine patches and the ReactOS shell setup (`build/patches/`, `system/usr/local/lib/windowsnt/wn-shell-setup`).
+- The Win32 installer source (`src/setup/`) and the updater desklet source (`src/updater/`).
+- The installer backend, session scripts, update helper and its OpenRC service (`system/`).
+- A QEMU test helper (`build/qtest.py`).
+
+What was tested so far, on the amd64 build environment under a virtual X display (not from a finished ISO):
+
+- Wine 11.23 with the two patches starts ReactOS `explorer.exe` as the desktop. The taskbar, desktop icons, a right-click menu, the updater window and the xterm launchers work.
+- The Start menu does not open yet. The shell DLLs are not registered for COM yet.
+- The x86 target is not built yet. The x86 package build stopped with an error.
+- No ISO has been built, installed or booted.
 
 ## Related projects
 

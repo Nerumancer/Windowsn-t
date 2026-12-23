@@ -1,0 +1,162 @@
+#!/bin/bash
+# Prepare the per-user Wine prefix and install the ReactOS shell files.
+# Runs as the desktop user (called by wn-session on first start).
+set -u
+: "${HOME:?}"
+WINEPREFIX="${WN_WINEPREFIX:-$HOME/.wine-windowsnt}"
+export WINEPREFIX
+export WINEDEBUG="${WINEDEBUG:--all}"
+export LANG="${LANG:-C.UTF-8}"
+export LC_ALL="${LC_ALL:-C.UTF-8}"
+PATH="/etc/eselect/wine/bin:$PATH"
+export PATH
+
+ARCH=$(cat /usr/lib/windowsnt/arch 2>/dev/null || echo amd64)
+SRC=/usr/share/windowsnt/reactos
+LOG="$WINEPREFIX/wn-setup.log"
+
+if [ "$ARCH" = "x86" ]; then
+    export WINEARCH=win32
+    SYS="$WINEPREFIX/drive_c/windows/system32"
+    REG32='C:\windows\system32\regsvr32.exe'
+    VIEWS=""
+else
+    export WINEARCH=win64
+    SYS="$WINEPREFIX/drive_c/windows/syswow64"
+    REG32='C:\windows\syswow64\regsvr32.exe'
+    VIEWS="/reg:32 /reg:64"
+fi
+
+rm -rf "$WINEPREFIX"
+mkdir -p "$WINEPREFIX"
+exec >> "$LOG" 2>&1
+echo "=== wn-shell-setup $(date) ==="
+wineboot -u || { echo "wineboot failed"; exit 1; }
+wineserver -w
+
+P="$WINEPREFIX/drive_c"
+mkdir -p "$P/ros" "$P/windows/Web/Wallpaper" "$P/windows/Fonts" || exit 1
+cp -f "$SRC/explorer.exe" "$P/ros/ros-explorer.exe" || exit 1
+for d in shell32 browseui shdocvw shlwapi comctl32 zipfldr msgina; do
+    cp -f "$SRC/$d.dll" "$SYS/" || exit 1
+done
+# Common Controls 6 for the shell (the x86 winsxs assembly).
+mkdir -p "$P/windows/winsxs/x86_microsoft.windows.common-controls_6595b64144ccf1df_6.0.2600.2982_none_deadbeef"
+cp -f "$SRC/comctl32-v6.dll" "$P/windows/winsxs/x86_microsoft.windows.common-controls_6595b64144ccf1df_6.0.2600.2982_none_deadbeef/comctl32.dll"
+cp -f "$SRC/comctl32-v6.dll" "$P/ros/comctl32.dll"
+cp -f "$SRC/"*.ttf "$P/windows/Fonts/"
+cp -f "$SRC/Nebula.bmp" "$P/windows/Web/Wallpaper/"
+# Wine's rundll32 for the ReactOS shell (it must load the native shell DLLs).
+[ -f "$SYS/rundll32.exe" ] && cp -f "$SYS/rundll32.exe" "$P/ros/ros-rundll32.exe"
+
+W=wine
+add() { $W reg add "$@" >/dev/null 2>&1 || true; }
+for v in $VIEWS; do
+    # ReactOS DLLs only for the shell process; Wine builtins for every other app.
+    for d in shell32 browseui shdocvw shlwapi comctl32 zipfldr; do
+        $W reg add "HKCU\\Software\\Wine\\DllOverrides" /v "$d" /d builtin /f $v >/dev/null 2>&1 || true
+        $W reg add "HKCU\\Software\\Wine\\AppDefaults\\ros-explorer.exe\\DllOverrides" /v "$d" /d native /f $v >/dev/null 2>&1 || true
+        if [ "$d" != comctl32 ]; then
+            $W reg add "HKCU\\Software\\Wine\\AppDefaults\\ros-rundll32.exe\\DllOverrides" /v "$d" /d native /f $v >/dev/null 2>&1 || true
+        fi
+    done
+    add "HKLM\\Software\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon" /v Shell /d ros-explorer.exe /f $v
+    # ReactOS explorer needs this key itself (RegOpenKeyW) and the user name.
+    add "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer" /v "Logon User Name" /d "${USER:-$(id -un)}" /f $v
+
+    add "HKLM\\Software\\Microsoft\\Windows NT\\CurrentVersion\\Fonts" /v "Tahoma (TrueType)" /d tahoma.ttf /f $v
+    add "HKLM\\Software\\Microsoft\\Windows NT\\CurrentVersion\\Fonts" /v "Tahoma Bold (TrueType)" /d tahomabd.ttf /f $v
+    add "HKLM\\Software\\Microsoft\\Windows NT\\CurrentVersion\\Fonts" /v "Marlett (TrueType)" /d Marlett.ttf /f $v
+
+    add "HKCU\\Control Panel\\Desktop" /v Wallpaper /d "C:\\windows\\Web\\Wallpaper\\Nebula.bmp" /f $v
+    add "HKCU\\Control Panel\\Desktop" /v WallpaperStyle /d 10 /f $v
+    add "HKCU\\Control Panel\\Desktop" /v TileWallpaper /d 0 /f $v
+    add "HKCU\\Control Panel\\Desktop" /v FontSmoothing /d 0 /f $v
+    add "HKCU\\Control Panel\\Desktop" /v LogPixels /d 96 /t REG_DWORD /f $v
+    add "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced" /v HideFileExt /d 0 /t REG_DWORD /f $v
+    add "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced" /v ListviewShadow /d 1 /t REG_DWORD /f $v
+    add "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced" /v StartMenuLogoff /d 1 /t REG_DWORD /f $v
+    add "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer" /v NoSMHelp /d 1 /t REG_DWORD /f $v
+    # Classic ReactOS colours.
+    while IFS='|' read -r cname cr cg cb; do
+        [ -n "$cname" ] && add "HKCU\\Control Panel\\Colors" /v "$cname" /d "$cr $cg $cb" /f $v
+    done << 'COLORS'
+Scrollbar|212|208|200
+Background|58|110|165
+ActiveTitle|10|36|106
+InactiveTitle|128|128|128
+Menu|212|208|200
+Window|255|255|255
+WindowFrame|0|0|0
+MenuText|0|0|0
+WindowText|0|0|0
+TitleText|255|255|255
+ActiveBorder|212|208|200
+InactiveBorder|212|208|200
+AppWorkSpace|128|128|128
+Hilight|10|36|106
+HilightText|255|255|255
+ButtonFace|212|208|200
+ButtonShadow|128|128|128
+GrayText|128|128|128
+ButtonText|0|0|0
+InactiveTitleText|212|208|200
+ButtonHilight|255|255|255
+ButtonDkShadow|64|64|64
+ButtonLight|212|208|200
+InfoText|0|0|0
+InfoWindow|255|255|225
+ButtonAlternateFace|181|181|181
+HotTrackingColor|0|0|128
+GradientActiveTitle|166|202|240
+GradientInactiveTitle|192|192|192
+MenuHilight|49|106|197
+MenuBar|236|233|216
+COLORS
+    # Hide Wine's fake desktop icons (The Internet, ...).
+    add "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\HideDesktopIcons\\ClassicStartMenu" /v "{871C5380-42A0-1069-A2EA-08002B30309D}" /t REG_DWORD /d 1 /f $v
+    add "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\HideDesktopIcons\\ClassicStartMenu" /v "{9D20AAE8-0625-44B0-9CA7-71889C2254D9}" /t REG_DWORD /d 1 /f $v
+
+    # Folders open in ReactOS explorer.
+    add "HKCR\\Folder\\shell\\open\\command" /ve /d "C:\\ros\\ros-explorer.exe \"%1\"" /f $v
+    add "HKCR\\Folder\\shell\\explore\\command" /ve /d "C:\\ros\\ros-explorer.exe /e,\"%1\"" /f $v
+    $W reg delete "HKCR\\Folder\\shell\\open\\ddeexec" /f $v >/dev/null 2>&1 || true
+    add "HKCR\\.exe" /ve /d exefile /f $v
+    add "HKCR\\.com" /ve /d exefile /f $v
+    # Batch files (desktop launchers) need an association; Wine has none.
+    add "HKCR\\.bat" /ve /d batfile /f $v
+    add "HKCR\\.cmd" /ve /d cmdfile /f $v
+    add "HKCR\\batfile\\shell\\open\\command" /ve /d "\"C:\\windows\\system32\\cmd.exe\" /c \"%1\" %*" /f $v
+    add "HKCR\\cmdfile\\shell\\open\\command" /ve /d "\"C:\\windows\\system32\\cmd.exe\" /c \"%1\" %*" /f $v
+done
+# Folder open commands for the 32-bit view too.
+$W reg add "HKCR\\Folder\\shell\\open\\command" /ve /d "C:\\ros\\ros-explorer.exe \"%1\"" /f /reg:32 >/dev/null 2>&1 || true
+$W reg add "HKCR\\Folder\\shell\\explore\\command" /ve /d "C:\\ros\\ros-explorer.exe /e,\"%1\"" /f /reg:32 >/dev/null 2>&1 || true
+
+# Let the 32-bit regsvr32 register the ReactOS shell DLLs' COM classes once.
+for v in $VIEWS; do
+    for d in shell32 browseui shdocvw; do
+        add "HKCU\\Software\\Wine\\AppDefaults\\regsvr32.exe\\DllOverrides" /v "$d" /d native /f $v
+    done
+done
+for d in shell32 browseui shdocvw; do
+    [ -f "$SYS/$d.dll" ] && $W "$REG32" /s "C:\\windows\\system32\\$d.dll" >/dev/null 2>&1 || true
+done
+for v in $VIEWS; do
+    $W reg delete "HKCU\\Software\\Wine\\AppDefaults\\regsvr32.exe" /f $v >/dev/null 2>&1 || true
+done
+
+# Desktop icons: the updater desklet and a terminal launcher.
+mkdir -p "$HOME/Desktop"
+cp -f /usr/share/windowsnt/wnupdate.exe "$HOME/Desktop/Windowsn't Update.exe"
+cat > "$HOME/Desktop/Terminal.bat" << 'EOF'
+@echo off
+start /unix /usr/bin/xterm -fa "DejaVu Sans Mono" -fs 10 -bg black -fg "#c0c0c0" >> /dev/null 2>&1
+EOF
+cat > "$HOME/Desktop/System Info.bat" << 'EOF'
+@echo off
+start /unix /usr/bin/xterm -fa "DejaVu Sans Mono" -fs 10 -bg black -fg "#c0c0c0" -e /bin/sh -c "fastfetch; exec bash" >> /dev/null 2>&1
+EOF
+
+touch "$WINEPREFIX/.wn-shell-ready"
+echo "=== ready ==="
