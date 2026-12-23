@@ -4,6 +4,7 @@ set -u
 export HOME="${HOME:-/root}"
 export WINEPREFIX="${WN_WINEPREFIX:-$HOME/.wine-windowsnt}"
 export WINEDEBUG="${WINEDEBUG:--all}"
+export WINEDLLOVERRIDES="mscoree,mshtml="
 export LANG=C.UTF-8
 export LC_ALL=C.UTF-8
 mkdir -p "$HOME/.local/share"
@@ -21,11 +22,15 @@ if [ ! -f "$WINEPREFIX/.wn-shell-ready" ]; then
     fi
 fi
 
-# The update desklet runs inside the Wine desktop.
-wine "/usr/share/windowsnt/wnupdate.exe" >/dev/null 2>&1 &
+# The update desklet runs inside the Wine desktop. Start it a little after the
+# shell, so its window opens on top of the ReactOS desktop window.
+( sleep 12
+  wine "/usr/share/windowsnt/wnupdate.exe" >/dev/null 2>&1 ) &
 
 # Start the ReactOS shell. Restart it if it exits.
 while true; do
+    echo "--- ros-explorer start $(date '+%H:%M:%S')" >> "$HOME/.local/share/wn-session.log"
     wine "C:\\ros\\ros-explorer.exe" >> "$HOME/.local/share/wn-session.log" 2>&1
+    echo "--- ros-explorer exit $?" >> "$HOME/.local/share/wn-session.log"
     sleep 2
 done
