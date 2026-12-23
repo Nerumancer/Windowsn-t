@@ -1,0 +1,24 @@
+# Build-only packages. prune.sh removes them again before the ISO is built,
+# except the ISO tools (dracut is removed too; squashfs-tools, libisoburn and
+# mtools stay so mk-iso.sh can run).
+# Build tools
+patch
+gcc
+make
+binutils
+pkgconf
+flex
+bison
+gettext
+perl
+# Wine source and cross compiler (builds the 32-bit PE side)
+xz
+mingw-w64-gcc
+# ReactOS archive extraction
+libarchive
+# Kernel initramfs and ISO tools
+cpio
+dracut
+squashfs-tools
+libisoburn
+mtools

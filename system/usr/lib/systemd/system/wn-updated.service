@@ -1,0 +1,12 @@
+[Unit]
+Description=Windowsn't update helper
+Documentation=https://github.com/Nerumancer/Windowsn-t
+After=local-fs.target network.target
+
+[Service]
+ExecStart=/usr/local/sbin/wn-updated
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

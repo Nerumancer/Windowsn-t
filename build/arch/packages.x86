@@ -1,0 +1,64 @@
+# Runtime packages for the x86 target (Arch Linux 32, i686), installed on top
+# of `base`. No compiler and no package manager on the target.
+# Xorg, without a desktop environment
+xorg-server
+xorg-xinit
+xorg-xauth
+xorg-xrdb
+xorg-xrandr
+xorg-xhost
+xorg-xsetroot
+xorg-xset
+xorg-xwd
+xorg-xeyes
+xorg-xclock
+xorg-xmessage
+xf86-input-libinput
+xf86-video-vesa
+xf86-video-fbdev
+xf86-video-intel
+xf86-video-amdgpu
+xterm
+mesa
+# Small tools
+fastfetch
+curl
+ca-certificates
+zstd
+# Kernel and firmware
+linux
+linux-firmware
+# Installer and boot loader (BIOS only)
+grub
+dosfstools
+e2fsprogs
+# Network and hardware
+dhcpcd
+iw
+wpa_supplicant
+iproute2
+pciutils
+# Fonts and libraries Wine needs at run time
+ttf-dejavu
+alsa-lib
+libpulse
+libx11
+libxext
+libxrender
+libxrandr
+libxfixes
+libxcursor
+libxi
+libxinerama
+libxcomposite
+libxxf86vm
+libxkbcommon
+freetype2
+fontconfig
+libglvnd
+libpng
+libjpeg-turbo
+libxml2
+libxslt
+libunwind
+libcap
