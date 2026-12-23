@@ -6,6 +6,8 @@ set -u
 WINEPREFIX="${WN_WINEPREFIX:-$HOME/.wine-windowsnt}"
 export WINEPREFIX
 export WINEDEBUG="${WINEDEBUG:--all}"
+# No wine-mono / wine-gecko download prompts while the prefix is created.
+export WINEDLLOVERRIDES="mscoree,mshtml="
 export LANG="${LANG:-C.UTF-8}"
 export LC_ALL="${LC_ALL:-C.UTF-8}"
 
@@ -25,6 +27,10 @@ else
     VIEWS="/reg:32 /reg:64"
 fi
 
+# Wine links C:\users\<user>\Desktop to $HOME/Desktop only if that directory
+# already exists when the prefix is made. Create it first so the files put on
+# the desktop below show up on the Windows desktop too.
+mkdir -p "$HOME/Desktop"
 rm -rf "$WINEPREFIX"
 mkdir -p "$WINEPREFIX"
 exec >> "$LOG" 2>&1
@@ -32,12 +38,16 @@ echo "=== wn-shell-setup $(date) ==="
 wineboot -u || { echo "wineboot failed"; exit 1; }
 wineserver -w
 
+# Wine runs its prefix install (wine.inf) once more on the first wine command
+# after wineboot, in a fresh prefix. That install rewrites Wine's builtin DLLs
+# in $SYS, so it must finish before the ReactOS shell DLLs are copied there.
+VER=$(cat /usr/lib/windowsnt/version 2>/dev/null || echo 0.1)
+wine reg add "HKCU\\Software\\Windowsnt" /v Version /d "$VER" /f >/dev/null 2>&1 || true
+wineserver -w
+
 P="$WINEPREFIX/drive_c"
 mkdir -p "$P/ros" "$P/windows/Web/Wallpaper" "$P/windows/Fonts" || exit 1
 cp -f "$SRC/explorer.exe" "$P/ros/ros-explorer.exe" || exit 1
-for d in shell32 browseui shdocvw shlwapi comctl32 zipfldr msgina; do
-    cp -f "$SRC/$d.dll" "$SYS/" || exit 1
-done
 # Common Controls 6 for the shell (the x86 winsxs assembly).
 mkdir -p "$P/windows/winsxs/x86_microsoft.windows.common-controls_6595b64144ccf1df_6.0.2600.2982_none_deadbeef"
 cp -f "$SRC/comctl32-v6.dll" "$P/windows/winsxs/x86_microsoft.windows.common-controls_6595b64144ccf1df_6.0.2600.2982_none_deadbeef/comctl32.dll"
@@ -131,6 +141,13 @@ done
 $W reg add "HKCR\\Folder\\shell\\open\\command" /ve /d "C:\\ros\\ros-explorer.exe \"%1\"" /f /reg:32 >/dev/null 2>&1 || true
 $W reg add "HKCR\\Folder\\shell\\explore\\command" /ve /d "C:\\ros\\ros-explorer.exe /e,\"%1\"" /f /reg:32 >/dev/null 2>&1 || true
 
+# Install the ReactOS shell DLLs (this must stay after the prefix is settled
+# above and before regsvr32, so the ReactOS classes are the ones registered;
+# do not run wineboot again after this point).
+for d in shell32 browseui shdocvw shlwapi comctl32 zipfldr msgina; do
+    cp -f "$SRC/$d.dll" "$SYS/" || exit 1
+done
+
 # Let the 32-bit regsvr32 register the ReactOS shell DLLs' COM classes once.
 for v in $VIEWS; do
     for d in shell32 browseui shdocvw; do
@@ -155,6 +172,13 @@ cat > "$HOME/Desktop/System Info.bat" << 'EOF'
 @echo off
 start /unix /usr/bin/xterm -fa "DejaVu Sans Mono" -fs 10 -bg black -fg "#c0c0c0" -e /bin/sh -c "fastfetch; exec bash" >> /dev/null 2>&1
 EOF
+# If the Windows profile has a real Desktop folder (no link to $HOME/Desktop),
+# copy the launchers there too.
+UNAME=$(id -un 2>/dev/null || echo user)
+WDESK="$P/users/$UNAME/Desktop"
+if [ -d "$WDESK" ] && [ ! -L "$WDESK" ]; then
+    cp -f "$HOME/Desktop/"* "$WDESK/" 2>/dev/null || true
+fi
 
 touch "$WINEPREFIX/.wn-shell-ready"
 echo "=== ready ==="

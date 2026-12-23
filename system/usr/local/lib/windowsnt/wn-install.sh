@@ -117,6 +117,13 @@ EOF
 
 echo "$HOST" > "$MNT/etc/hostname"
 
+# Give this install its own machine ID. The bundle ships it "uninitialized",
+# which would start the systemd-firstboot wizard on the first boot.
+if [ -f "$MNT/etc/machine-id" ]; then
+    tr -d '-' < /proc/sys/kernel/random/uuid > "$MNT/etc/machine-id"
+fi
+ln -sf /dev/null "$MNT/etc/systemd/system/systemd-firstboot.service"
+
 # Create the user and the home folder. The skel files start the session.
 GROUPS=""
 for g in wheel audio video input usb plugdev render; do
@@ -131,7 +138,10 @@ mkdir -p "$MNT/root"
 chmod 700 "$MNT/root"
 
 # Auto-login on the first console, then startx from .bash_profile.
-mkdir -p "$MNT/etc/systemd/system/getty@tty1.service.d"
+# Enable getty@tty1 explicitly: the systemd getty generator does not always
+# start it on a plain (console-less) kernel command line.
+mkdir -p "$MNT/etc/systemd/system/getty@tty1.service.d" "$MNT/etc/systemd/system/getty.target.wants"
+ln -sf /usr/lib/systemd/system/getty@.service "$MNT/etc/systemd/system/getty.target.wants/getty@tty1.service"
 cat > "$MNT/etc/systemd/system/getty@tty1.service.d/autologin.conf" << 'EOF'
 [Service]
 ExecStart=
