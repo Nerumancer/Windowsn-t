@@ -53,12 +53,12 @@ There is no Linux desktop environment. Xorg only draws. Wine's ReactOS shell is 
 
 The release is a bootable **ISO** per target, not a multi-gigabyte one.
 
-- **Install ISO (`x86` and `amd64`):** one ISO file per target. The `amd64` ISO is 1.7 GB and the system bundle is about 800 MB (Wine is large). It boots from a USB stick or a CD/DVD. The same file works in both cases. It holds the retro graphical installer and the trimmed system bundle, so the install needs no network. The installer shows the CPU model and lists the disks, the user picks a disk, clicks Install, and the rest uses good defaults.
+- **Install ISO (`x86` and `amd64`):** one ISO file per target. The `amd64` ISO is 1.7 GB, the `x86` ISO is 1.6 GB, and each system bundle is about 800 MB (Wine is large). It boots from a USB stick or a CD/DVD. The same file works in both cases. It holds the retro graphical installer and the trimmed system bundle, so the install needs no network. The installer shows the CPU model and lists the disks, the user picks a disk, clicks Install, and the rest uses good defaults.
 - **Boot support:** the `amd64` ISO boots on BIOS and UEFI machines. The `x86` ISO boots on BIOS machines, which is what early 32-bit hardware uses.
 - **System bundle in the release:** the same trimmed system as an archive. The updater desklet uses it.
 - **Tiny project repo:** build scripts, package lists, patches, installer source, updater source, and shell glue.
 
-The fast computer builds the ISOs with pacman and one Wine compile per target, and publishes them as GitHub Releases. The laptops only download the ISO or copy it to a USB stick. Sizes of the first `amd64` build: ISO 1.7 GB, system bundle 0.8 GB, installed `/usr` about 1.8 GB.
+GitHub Actions builds the ISOs with pacman and one Wine compile per target, and publishes them as GitHub Releases. The laptops only download the ISO or copy it to a USB stick. Sizes of the 0.1 builds: `amd64` ISO 1.7 GB, `x86` ISO 1.6 GB, system bundles about 0.8 GB, installed `/usr` about 1.8 GB.
 
 ## Trimmed to the bone
 
@@ -85,7 +85,7 @@ The system updates itself from GitHub Releases of this repository.
 
 ## Plan
 
-- [ ] Switch the build to Arch Linux (`amd64`) and Arch Linux 32 (`x86`) build roots. (Scripts and package lists are written; not built yet.)
+- [x] Switch the build to Arch Linux (`amd64`) and Arch Linux 32 (`x86`) build roots. (Both targets are built.)
 - [ ] Prepare a minimal Arch base for both targets with the generic CPU baseline.
 - [ ] Trim the system: no compiler, no pacman, no docs, unused drivers removed, binaries stripped.
 - [ ] Build Wine 11.23 on each target.
@@ -95,9 +95,9 @@ The system updates itself from GitHub Releases of this repository.
 - [x] Put a terminal and `fastfetch` on the desktop. (The xterm launchers work in the old amd64 test desktop. `fastfetch` itself was not seen running yet.)
 - [ ] Write the updater desklet and its root helper. Test the full update path from one test release to the next. (Source written; systemd unit added; update path not tested.)
 - [x] Write the graphical installer. (Tested on the amd64 live ISO in QEMU: welcome, disk list, name page, progress, done. It installs to the chosen disk.)
-- [x] Build the bootable install ISO for `amd64`, with the installer and the trimmed bundle inside. (Not done: `x86` ISO.)
-- [ ] Test both ISOs in a virtual machine and on real hardware when possible. (amd64 in QEMU, BIOS only: live boot, install and first boot of the installed system done. UEFI boot and real hardware not tested.)
-- [ ] When the system is ready to test, tag release **0.1** and publish the ISOs and system bundles on GitHub Releases.
+- [x] Build the bootable install ISOs for `amd64` and `x86`, with the installer and the trimmed bundle inside. (GitHub Actions builds both: `.github/workflows/release.yml`.)
+- [ ] Test both ISOs in a virtual machine and on real hardware when possible. (Both ISOs in QEMU, BIOS only: live boot, install and first boot of the installed system done. UEFI boot and real hardware not tested.)
+- [x] When the system is ready to test, tag release **0.1** and publish the ISOs and system bundles on GitHub Releases. (GitHub Actions builds the files and uploads them to the `v0.1` release.)
 - [ ] Optional polish: Start menu entries, icons, retro wallpaper, boot splash.
 
 ## Decisions so far
@@ -119,24 +119,24 @@ The system updates itself from GitHub Releases of this repository.
 
 ## Status
 
-Work in progress. The `amd64` test ISO for release 0.1 is built. The `x86` ISO is not built yet. Nothing is on GitHub Releases yet.
+Release **0.1** is built by GitHub Actions (`.github/workflows/release.yml`) and published on GitHub Releases with five assets: `windowsnt-0.1-amd64.iso`, `windowsnt-0.1-x86.iso`, `windowsnt-0.1-amd64-system.tar.zst`, `windowsnt-0.1-x86-system.tar.zst` and `SHA256SUMS`.
 
-What was built and tested on the Arch Linux `amd64` base (December 2026):
+What was built and tested (December 2026):
 
-- Wine 11.23 is built from source with the two patches (about 55 minutes on the build machine).
-- `build/mk-iso.sh amd64 0.1` makes the system bundle (about 0.8 GB), the live image and the ISO (1.7 GB).
-- QEMU (BIOS, virtio disk, 1280x800): the ISO boots to X and starts the Win32 "Windowsn't Setup" wizard under Wine. It asks for the disk, the computer name and the user name, then installs to the disk in about 50 seconds.
-- The installed system boots with GRUB, logs in as `user` on `tty1`, starts X and the ReactOS desktop. The desktop shows the ReactOS icons (My Computer, My Documents, ...), the terminal launchers, the taskbar with the Start button, and the **Windowsn't Update** desklet window.
-- `wn-updated.service`, `dhcpcd`, the machine ID and the masked first-boot wizard are correct in the installed system.
-- The Start menu opens (Programs, Documents, Settings, Search, Run..., Log Off, Shut Down).
-- The updater desklet shows "Ready". The full update from one release to the next is not tested yet. Two bugs found by an audit were fixed in the source after the test ISO was built: the update helper could not extract asset URLs from the GitHub JSON, and the desklet could not read the progress value.
+- `amd64` (Arch Linux base): Wine 11.23 is built from source with the two patches (about 55 minutes on the build machine). `build/mk-iso.sh amd64 0.1` makes the system bundle (about 0.8 GB), the live image and the ISO (1.7 GB).
+- QEMU (BIOS, virtio disk, 1280x800), `amd64`: the ISO boots to X and starts the Win32 "Windowsn't Setup" wizard under Wine. It asks for the disk, the computer name and the user name, then installs to the disk in about 50 seconds.
+- The installed `amd64` system boots with GRUB, logs in as `user` on `tty1`, starts X and the ReactOS desktop. The desktop shows the ReactOS icons (My Computer, My Documents, ...), the terminal launchers, the taskbar with the Start button, and the **Windowsn't Update** desklet window. The Start menu opens (Programs, Documents, Settings, Search, Run..., Log Off, Shut Down).
+- `x86` (Arch Linux 32 base): the same steps make the ISO (1.6 GB) and the system bundle. QEMU (BIOS, virtio disk): the ISO boots to the setup wizard and installs to the disk. The installed system boots with GRUB to the ReactOS desktop.
+- `wn-updated.service`, `dhcpcd`, the machine ID and the masked first-boot wizard are correct in the installed `amd64` system. The updater desklet shows "Ready".
+- Two bugs found by an audit were fixed in the source after the `amd64` test ISO was built: the update helper could not extract asset URLs from the GitHub JSON, and the desklet could not read the progress value. The release files come from the fixed source.
 
 Not done yet:
 
-- The `x86` target (Arch Linux 32) is not built: no Wine compile, no ISO, no install test.
 - No UEFI boot test and no real-hardware test.
-- Folder windows of the ReactOS shell and the desktop right-click menu are not checked in the installed system.
-- The ISO is 1.7 GB, not a few hundred megabytes. Most of it is Wine.
+- Folder windows of the ReactOS shell and the desktop right-click menu are not checked.
+- The full update from one release to the next is not tested.
+- The Shut Down and Restart entries in the ReactOS Start menu do not stop or restart the Linux system. On the `x86` test, Restart closed the updater window and the desktop stayed up.
+- The `amd64` ISO is 1.7 GB and the `x86` ISO is 1.6 GB, not a few hundred megabytes. Most of it is Wine.
 
 What is in this repository:
 

@@ -106,13 +106,13 @@ EUUID=$(blkid -s UUID -o value "$P2")
 [ -n "$RUUID" ] && [ -n "$EUUID" ] || fail "Cannot read the partition IDs."
 
 cat > "$MNT/etc/fstab" << EOF
-UUID=$RUUID	/	ext4	defaults,noatime	0 1
-UUID=$EUUID	/boot/efi	vfat	umask=0077	0 2
-proc	/proc	proc	defaults	0 0
-sysfs	/sys	sysfs	defaults	0 0
-devpts	/dev/pts	devpts	defaults,gid=5,mode=620	0 0
-tmpfs	/dev/shm	tmpfs	defaults,nosuid,nodev	0 0
-tmpfs	/tmp	tmpfs	defaults,nosuid,nodev	0 0
+UUID=$RUUID\t/\text4\tdefaults,noatime\t0 1
+UUID=$EUUID\t/boot/efi\tvfat\tumask=0077\t0 2
+proc\t/proc\tproc\tdefaults\t0 0
+sysfs\t/sys\tsysfs\tdefaults\t0 0
+devpts\t/dev/pts\tdevpts\tdefaults,gid=5,mode=620\t0 0
+tmpfs\t/dev/shm\ttmpfs\tdefaults,nosuid,nodev\t0 0
+tmpfs\t/tmp\ttmpfs\tdefaults,nosuid,nodev\t0 0
 EOF
 
 echo "$HOST" > "$MNT/etc/hostname"

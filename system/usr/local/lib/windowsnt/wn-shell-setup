@@ -19,7 +19,9 @@ if [ "$ARCH" = "x86" ]; then
     export WINEARCH=win32
     SYS="$WINEPREFIX/drive_c/windows/system32"
     REG32='C:\windows\system32\regsvr32.exe'
-    VIEWS=""
+    # One loop pass, with no /reg flag. "for v in $VIEWS" would run zero
+    # times with an empty VIEWS; "none" is stripped in the loops below.
+    VIEWS="none"
 else
     export WINEARCH=win64
     SYS="$WINEPREFIX/drive_c/windows/syswow64"
@@ -60,6 +62,7 @@ cp -f "$SRC/Nebula.bmp" "$P/windows/Web/Wallpaper/"
 W=wine
 add() { $W reg add "$@" >/dev/null 2>&1 || true; }
 for v in $VIEWS; do
+    v=${v#none}
     # ReactOS DLLs only for the shell process; Wine builtins for every other app.
     for d in shell32 browseui shdocvw shlwapi comctl32 zipfldr; do
         $W reg add "HKCU\\Software\\Wine\\DllOverrides" /v "$d" /d builtin /f $v >/dev/null 2>&1 || true
@@ -150,6 +153,7 @@ done
 
 # Let the 32-bit regsvr32 register the ReactOS shell DLLs' COM classes once.
 for v in $VIEWS; do
+    v=${v#none}
     for d in shell32 browseui shdocvw; do
         add "HKCU\\Software\\Wine\\AppDefaults\\regsvr32.exe\\DllOverrides" /v "$d" /d native /f $v
     done
@@ -158,6 +162,7 @@ for d in shell32 browseui shdocvw; do
     [ -f "$SYS/$d.dll" ] && $W "$REG32" /s "C:\\windows\\system32\\$d.dll" >/dev/null 2>&1 || true
 done
 for v in $VIEWS; do
+    v=${v#none}
     $W reg delete "HKCU\\Software\\Wine\\AppDefaults\\regsvr32.exe" /f $v >/dev/null 2>&1 || true
 done
 
