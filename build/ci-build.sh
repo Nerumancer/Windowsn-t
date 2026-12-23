@@ -25,7 +25,8 @@ cleanup() {
     # in a chroot (gpg-agent from pacman-key) can keep /proc and /dev busy.
     local m
     for m in "$WORK/root.x86_64/srv/wn-x86/sys" "$WORK/root.x86_64/srv/wn-x86/proc" "$WORK/root.x86_64/srv/wn-x86/dev" \
-             "$WORK/root.x86_64/sys" "$WORK/root.x86_64/proc" "$WORK/root.x86_64/dev"; do
+             "$WORK/root.x86_64/sys" "$WORK/root.x86_64/proc" "$WORK/root.x86_64/dev" \
+             "$WORK/root.x86_64"; do
         [ -d "$m" ] || continue
         umount -l "$m" 2>/dev/null || true
     done
@@ -52,6 +53,11 @@ EOF
 mount --rbind /dev "$BOOT/dev"
 mount -t proc proc "$BOOT/proc"
 mount -t sysfs sys "$BOOT/sys"
+# pacman's CheckSpace (on in the stock pacman.conf) needs the chroot root to
+# be a mount point, or it cannot find the mount of /var/cache/pacman and stops
+# with "could not determine cachedir mount point". Bind the root onto itself,
+# as arch-chroot does.
+mount --bind "$BOOT" "$BOOT"
 cp -a "$REPO" "$BOOT/repo"
 
 if [ "$ARCH" = amd64 ]; then
