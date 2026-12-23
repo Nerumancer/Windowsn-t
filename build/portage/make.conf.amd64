@@ -1,0 +1,12 @@
+COMMON_FLAGS="-O2 -pipe"
+CFLAGS="${COMMON_FLAGS}"
+CXXFLAGS="${COMMON_FLAGS}"
+FCFLAGS="${COMMON_FLAGS}"
+FFLAGS="${COMMON_FLAGS}"
+LC_MESSAGES=C.UTF-8
+MAKEOPTS="-j20 -l24"
+FEATURES="getbinpkg binpkg-multi-instance parallel-install -news"
+EMERGE_DEFAULT_OPTS="--jobs=6 --load-average=24 --quiet-build=y --getbinpkg"
+ACCEPT_LICENSE="*"
+GRUB_PLATFORMS="pc efi-64"
+VIDEO_CARDS="intel amdgpu radeonsi radeon virgl vesa fbdev"

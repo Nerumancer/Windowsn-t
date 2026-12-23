@@ -1,0 +1,47 @@
+--- a/dlls/ntdll/loader.c
++++ b/dlls/ntdll/loader.c
+@@ -3255,6 +3255,34 @@
+  *
+  * Find the file (or already loaded module) for a given dll name.
+  */
++/* Windowsn't: the ReactOS shell (ros-explorer.exe) uses native shell DLLs
++ * from syswow64. The KnownDlls list from wineboot would force Wine's builtin
++ * copies and refuse the native overrides, so this process skips KnownDlls for
++ * those shell DLLs and uses the normal DLL search order instead. */
++static BOOL is_ros_explorer(void)
++{
++    const UNICODE_STRING *image = &NtCurrentTeb()->Peb->ProcessParameters->ImagePathName;
++    static const WCHAR name[] = L"ros-explorer.exe";
++    unsigned int len, count = ARRAY_SIZE(name) - 1;
++
++    if (!image->Buffer) return FALSE;
++    len = image->Length / sizeof(WCHAR);
++    return len > count && image->Buffer[len - count - 1] == 0x5c && !wcsnicmp( image->Buffer + len - count, name, count );
++}
++
++static BOOL is_ros_shell_dll( const WCHAR *libname )
++{
++    static const WCHAR * const names[] =
++    {
++        L"shell32.dll", L"browseui.dll", L"shdocvw.dll", L"shlwapi.dll", L"comctl32.dll", L"zipfldr.dll"
++    };
++    unsigned int i;
++
++    for (i = 0; i < ARRAY_SIZE(names); i++)
++        if (!wcsicmp( libname, names[i] )) return TRUE;
++    return FALSE;
++}
++
+ static NTSTATUS find_dll_file( const WCHAR *load_path, const WCHAR *libname, UNICODE_STRING *nt_name,
+                                WINE_MODREF **pwm, HANDLE *mapping, SECTION_IMAGE_INFORMATION *image_info,
+                                struct file_id *id, BOOL *redirected, BOOL find_loaded )
+@@ -3292,7 +3320,8 @@
+                 TRACE( "Skipping file search for %s.\n", debugstr_w(libname) );
+                 return STATUS_DLL_NOT_FOUND;
+             }
+-            if (!open_known_dll( libname, nt_name, pwm, mapping, image_info, id )) return STATUS_SUCCESS;
++            if (!(is_ros_explorer() && is_ros_shell_dll( libname )) &&
++                !open_known_dll( libname, nt_name, pwm, mapping, image_info, id )) return STATUS_SUCCESS;
+         }
+     }
+ 

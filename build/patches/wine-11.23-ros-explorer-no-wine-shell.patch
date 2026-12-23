@@ -1,0 +1,17 @@
+--- a/programs/explorer/desktop.c
++++ b/programs/explorer/desktop.c
+@@ -1319,9 +1319,11 @@
+     desktopshellbrowserwindow_init();
+     shellwindows_init();
+ 
+-    /* Ideally we would set the window of an IShellView here, but we never
+-       actually create one, so the desktop window itself will have to do. */
+-    set_shell_window( hwnd );
++    /* Windowsn't: ReactOS explorer.exe (ros-explorer.exe) is the shell.
++       Do not let Wine's explorer.exe /desktop claim the shell window:
++       otherwise GetShellWindow() returns non-NULL in ros-explorer.exe and
++       it refuses to run as the system shell. */
++    /* set_shell_window( hwnd ); */
+ 
+     /* run the desktop message loop */
+     if (hwnd)
