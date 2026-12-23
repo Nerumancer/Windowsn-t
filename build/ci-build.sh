@@ -21,8 +21,15 @@ OUT=$(cd "$OUT" && pwd)
 # caller can pick a disk with enough free space.
 WORK=$(mktemp -d "$OUT/.work.XXXXXX")
 cleanup() {
-    umount -R "$WORK" 2>/dev/null || true
-    rm -rf "$WORK"
+    # Unmount from the inside out with lazy unmounts: helper daemons started
+    # in a chroot (gpg-agent from pacman-key) can keep /proc and /dev busy.
+    local m
+    for m in "$WORK/root.x86_64/srv/wn-x86/sys" "$WORK/root.x86_64/srv/wn-x86/proc" "$WORK/root.x86_64/srv/wn-x86/dev" \
+             "$WORK/root.x86_64/sys" "$WORK/root.x86_64/proc" "$WORK/root.x86_64/dev"; do
+        [ -d "$m" ] || continue
+        umount -l "$m" 2>/dev/null || true
+    done
+    rm -rf "$WORK" 2>/dev/null || true
 }
 trap cleanup EXIT
 
@@ -33,6 +40,15 @@ tar --zstd -xf bootstrap.tar.zst
 BOOT=$WORK/root.x86_64
 [ -x "$BOOT/usr/bin/pacman" ] || die "the bootstrap has no pacman"
 cp -L /etc/resolv.conf "$BOOT/etc/resolv.conf"
+# The bootstrap ships an empty mirrorlist (all mirrors commented out). Write
+# one before the first pacman call, or pacman reports "no servers configured
+# for repository".
+cat > "$BOOT/etc/pacman.d/mirrorlist" << 'EOF'
+Server = https://geo.mirror.pkgbuild.com/$repo/os/$arch
+Server = https://mirror.rackspace.com/archlinux/$repo/os/$arch
+Server = https://mirrors.kernel.org/archlinux/$repo/os/$arch
+Server = https://mirror.leaseweb.net/archlinux/$repo/os/$arch
+EOF
 mount --rbind /dev "$BOOT/dev"
 mount -t proc proc "$BOOT/proc"
 mount -t sysfs sys "$BOOT/sys"
