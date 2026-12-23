@@ -2,8 +2,6 @@
 # Windowsn't live session: runs the Win32 Setup program under Wine.
 # Runs as root in the live environment.
 set -u
-PATH="/etc/eselect/wine/bin:$PATH"
-export PATH
 LIVE=/tmp/wn-live
 MEDIA=/run/wn-media
 LOG="$LIVE/session.log"

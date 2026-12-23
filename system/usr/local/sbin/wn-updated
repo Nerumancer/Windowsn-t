@@ -1,6 +1,6 @@
 #!/bin/bash
-# Windowsn't update helper. Runs as root, started by the OpenRC service
-# wn-updated. The desktop desklet (wnupdate.exe) talks to it through files
+# Windowsn't update helper. Runs as root, started by the systemd service
+# wn-updated.service. The desktop desklet (wnupdate.exe) talks to it through files
 # in /run/wn-updated:
 #   status  - key=value lines: state, progress, latest, message
 #   cmd     - one word: check, update, reboot
@@ -192,7 +192,7 @@ while true; do
             reboot)
                 log "reboot requested"
                 sync
-                /sbin/reboot -f || /sbin/openrc-shutdown -r now
+                /sbin/reboot -f || systemctl reboot
                 ;;
             *)
                 log "unknown command: $cmd"

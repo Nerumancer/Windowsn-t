@@ -6,8 +6,6 @@ export WINEPREFIX="${WN_WINEPREFIX:-$HOME/.wine-windowsnt}"
 export WINEDEBUG="${WINEDEBUG:--all}"
 export LANG=C.UTF-8
 export LC_ALL=C.UTF-8
-PATH="/etc/eselect/wine/bin:$PATH"
-export PATH
 mkdir -p "$HOME/.local/share"
 
 xsetroot -solid "#3a6ea5" 2>/dev/null || true

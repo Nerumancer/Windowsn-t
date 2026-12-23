@@ -51,8 +51,6 @@ VERSION=$(kv "$ANS" version "0.1")
 case "$DISK" in
     /dev/loop*|/dev/sr*|/dev/ram*|/dev/zram*) fail "The selected disk is not a hard disk." ;;
 esac
-passwd -S "$USERNAME" >/dev/null 2>&1
-
 BUNDLE=$(ls "$MEDIA"/*-"$ARCH"-system.tar.zst 2>/dev/null | head -n1)
 if [ -z "$BUNDLE" ]; then
     BUNDLE=$(ls /run/initramfs/live/*-"$ARCH"-system.tar.zst 2>/dev/null | head -n1)
@@ -118,7 +116,6 @@ tmpfs	/tmp	tmpfs	defaults,nosuid,nodev	0 0
 EOF
 
 echo "$HOST" > "$MNT/etc/hostname"
-printf 'hostname="%s"\n' "$HOST" > "$MNT/etc/conf.d/hostname"
 
 # Create the user and the home folder. The skel files start the session.
 GROUPS=""
@@ -134,16 +131,17 @@ mkdir -p "$MNT/root"
 chmod 700 "$MNT/root"
 
 # Auto-login on the first console, then startx from .bash_profile.
-if [ -f "$MNT/etc/inittab" ]; then
-    sed -i -E "s|^c1:.*|c1:12345:respawn:/sbin/agetty --noclear --autologin $USERNAME 38400 tty1 linux|" "$MNT/etc/inittab"
-    grep -q '^c1:' "$MNT/etc/inittab" || echo "c1:12345:respawn:/sbin/agetty --noclear --autologin $USERNAME 38400 tty1 linux" >> "$MNT/etc/inittab"
-fi
+mkdir -p "$MNT/etc/systemd/system/getty@tty1.service.d"
+cat > "$MNT/etc/systemd/system/getty@tty1.service.d/autologin.conf" << 'EOF'
+[Service]
+ExecStart=
+ExecStart=-/sbin/agetty -o '-p -f -- \\u' --noclear --autologin WNUSERNAME %I $TERM
+EOF
+sed -i "s/WNUSERNAME/$USERNAME/" "$MNT/etc/systemd/system/getty@tty1.service.d/autologin.conf"
 
-# OpenRC services.
-ln -sf /usr/local/lib/windowsnt/wn-updated.init "$MNT/etc/init.d/wn-updated"
-chmod +x "$MNT/usr/local/lib/windowsnt/wn-updated.init" "$MNT/usr/local/sbin/wn-updated" "$MNT/usr/local/sbin/wn-rollback" 2>/dev/null || true
-chroot "$MNT" rc-update add wn-updated default >> "$LOG" 2>&1 || true
-chroot "$MNT" rc-update add dhcpcd default >> "$LOG" 2>&1 || true
+# System services.
+chmod +x "$MNT/usr/local/bin/"wn-* "$MNT/usr/local/lib/windowsnt/"wn-* "$MNT/usr/local/sbin/"wn-* 2>/dev/null || true
+chroot "$MNT" systemctl enable wn-updated.service dhcpcd.service >> "$LOG" 2>&1 || true
 
 say installing 80 "Installing the boot loader..."
 mkdir -p "$MNT/boot/grub"

@@ -8,8 +8,6 @@ export WINEPREFIX
 export WINEDEBUG="${WINEDEBUG:--all}"
 export LANG="${LANG:-C.UTF-8}"
 export LC_ALL="${LC_ALL:-C.UTF-8}"
-PATH="/etc/eselect/wine/bin:$PATH"
-export PATH
 
 ARCH=$(cat /usr/lib/windowsnt/arch 2>/dev/null || echo amd64)
 SRC=/usr/share/windowsnt/reactos
@@ -18,12 +16,12 @@ LOG="$WINEPREFIX/wn-setup.log"
 if [ "$ARCH" = "x86" ]; then
     export WINEARCH=win32
     SYS="$WINEPREFIX/drive_c/windows/system32"
-    REG32='C:\windows\system32\regsvr32.exe'
+    REG32='C:\\windows\\system32\\regsvr32.exe'
     VIEWS=""
 else
     export WINEARCH=win64
     SYS="$WINEPREFIX/drive_c/windows/syswow64"
-    REG32='C:\windows\syswow64\regsvr32.exe'
+    REG32='C:\\windows\\syswow64\\regsvr32.exe'
     VIEWS="/reg:32 /reg:64"
 fi
 

@@ -13,4 +13,4 @@ if ! mv --exchange -T /usr.prev /usr; then
 fi
 sync
 echo "The previous system is back. Rebooting..."
-/sbin/reboot -f || /sbin/openrc-shutdown -r now
+/sbin/reboot -f || systemctl reboot
