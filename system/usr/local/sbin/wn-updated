@@ -1,0 +1,203 @@
+#!/bin/bash
+# Windowsn't update helper. Runs as root, started by the OpenRC service
+# wn-updated. The desktop desklet (wnupdate.exe) talks to it through files
+# in /run/wn-updated:
+#   status  - key=value lines: state, progress, latest, message
+#   cmd     - one word: check, update, reboot
+#
+# The update replaces the whole /usr tree with the bundle from the newest
+# GitHub release, after checking its SHA-256. The old /usr is kept as
+# /usr.prev for rollback (see wn-rollback). /etc and /home are not touched.
+set -u
+
+RUN=/run/wn-updated
+WORK=/var/tmp/wn-updated
+LOG=/var/log/wn-updated.log
+REPO=Nerumancer/Windowsn-t
+API="https://api.github.com/repos/${REPO}/releases"
+ARCH=$(cat /usr/lib/windowsnt/arch 2>/dev/null || echo amd64)
+CONF=/etc/windowsnt/update.conf
+
+if [ -r "$CONF" ]; then
+    # Optional test overrides: WN_UPDATE_API, WN_UPDATE_ALLOW_SAME
+    . "$CONF"
+fi
+
+mkdir -p "$RUN" "$WORK"
+chmod 1777 "$RUN"
+rm -f "$RUN/cmd" "$RUN/cmd.tmp"
+
+log() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*" >> "$LOG" 2>/dev/null; }
+
+current_version() {
+    cat /usr/lib/windowsnt/version 2>/dev/null | tr -d ' \n\r' || true
+}
+
+status() { # state progress latest message
+    local tmp="$RUN/.status.$$"
+    {
+        echo "state=$1"
+        echo "progress=$2"
+        echo "latest=$3"
+        echo "message=$4"
+    } > "$tmp"
+    mv -f "$tmp" "$RUN/status"
+    chmod 0644 "$RUN/status"
+}
+
+newer_than() { # candidate current -> 0 if candidate is newer
+    local cand="$1" cur="$2" top
+    [ "$cand" = "$cur" ] && return 1
+    [ -z "$cand" ] && return 1
+    top=$(printf '%s\n%s\n' "$cur" "$cand" | sort -V | tail -n1)
+    [ "$top" = "$cand" ]
+}
+
+# Parse the newest release (first object of the JSON array) in $RUN/release.json.
+# Sets RELEASE_TAG, BUNDLE_URL, SUMS_URL.
+parse_release() {
+    RELEASE_TAG="" BUNDLE_URL="" SUMS_URL=""
+    local json="$RUN/release.json"
+    [ -s "$json" ] || return 1
+    RELEASE_TAG=$(grep -m1 -oE '"tag_name": *"[^"]+"' "$json" | sed -E 's/.*"([^"]+)"$/\1/' | sed 's/^v//')
+    BUNDLE_URL=$(grep -oE '"browser_download_url": *"[^"]+"' "$json" | sed -E 's/^[^"]*"(https:[^"]+)"$/\1/' | grep -E -- "-${ARCH}-system\.tar\.zst$" | head -n1)
+    SUMS_URL=$(grep -oE '"browser_download_url": *"[^"]+"' "$json" | sed -E 's/^[^"]*"(https:[^"]+)"$/\1/' | grep -E -- '/SHA256SUMS$' | head -n1)
+    [ -n "$RELEASE_TAG" ]
+}
+
+fetch_release() {
+    curl -fsSL --connect-timeout 15 --max-time 40 \
+        -H "Accept: application/vnd.github+json" "$API" -o "$RUN/release.json" 2>> "$LOG"
+    parse_release || return 1
+    # Make sure the bundle belongs to the newest release.
+    case "$BUNDLE_URL" in
+        *"$RELEASE_TAG"*) ;;
+        *) BUNDLE_URL="";;
+    esac
+    return 0
+}
+
+do_check() {
+    local cur latest
+    cur=$(current_version)
+    status checking 0 "$cur" "Checking GitHub for a new version..."
+    if ! fetch_release; then
+        log "check: cannot reach GitHub"
+        status error 0 "$cur" "Cannot reach GitHub. Check the network."
+        return
+    fi
+    latest="$RELEASE_TAG"
+    if newer_than "$latest" "$cur"; then
+        if [ -z "$BUNDLE_URL" ]; then
+            status error 0 "$latest" "Release $latest has no $ARCH update bundle."
+        else
+            status available 0 "$latest" "Windowsn't $latest is available."
+        fi
+    else
+        status up_to_date 0 "$latest" "You have the latest version (Windowsn't $cur)."
+    fi
+}
+
+do_update() {
+    local cur latest base want got
+    cur=$(current_version)
+    status checking 0 "$cur" "Checking GitHub for a new version..."
+    if ! fetch_release; then
+        log "update: cannot reach GitHub"
+        status error 0 "$cur" "Cannot reach GitHub. Check the network."
+        return
+    fi
+    latest="$RELEASE_TAG"
+    if [ -z "$latest" ] || [ -z "$BUNDLE_URL" ] || [ -z "$SUMS_URL" ]; then
+        status error 0 "${latest:-$cur}" "The release has no complete update files for $ARCH."
+        return
+    fi
+    if ! newer_than "$latest" "$cur" && [ "${WN_UPDATE_ALLOW_SAME:-0}" != "1" ]; then
+        status up_to_date 0 "$latest" "You have the latest version (Windowsn't $cur)."
+        return
+    fi
+    log "update: $cur -> $latest ($BUNDLE_URL)"
+
+    status downloading 5 "$latest" "Downloading Windowsn't $latest..."
+    rm -f "$WORK/bundle.tar.zst" "$WORK/SHA256SUMS"
+    if ! curl -fL --retry 2 --connect-timeout 20 --max-time 1800 \
+            -o "$WORK/bundle.tar.zst" "$BUNDLE_URL" 2>> "$LOG"; then
+        log "update: download failed"
+        status error 0 "$latest" "Download failed. Check the network."
+        return
+    fi
+
+    status verifying 35 "$latest" "Checking the download..."
+    if ! curl -fsSL --connect-timeout 15 --max-time 40 -o "$WORK/SHA256SUMS" "$SUMS_URL" 2>> "$LOG"; then
+        log "update: checksum file download failed"
+        status error 35 "$latest" "Cannot download the checksum file."
+        return
+    fi
+    base=$(basename "$BUNDLE_URL")
+    want=$(awk -v f="$base" '$2 == f || $2 == "*" f { print $1 }' "$WORK/SHA256SUMS" | head -n1)
+    got=$(sha256sum "$WORK/bundle.tar.zst" | awk '{print $1}')
+    if [ -z "$want" ] || [ "$want" != "$got" ]; then
+        log "update: checksum mismatch (want=$want got=$got)"
+        status error 35 "$latest" "Checksum mismatch. Update stopped."
+        return
+    fi
+
+    status installing 55 "$latest" "Unpacking Windowsn't $latest..."
+    rm -rf "$WORK/newroot" /usr.new
+    mkdir -p "$WORK/newroot"
+    if ! tar --zstd -xf "$WORK/bundle.tar.zst" -C "$WORK/newroot" 2>> "$LOG"; then
+        log "update: unpack failed"
+        status error 55 "$latest" "Cannot unpack the update."
+        return
+    fi
+    if [ ! -x "$WORK/newroot/usr/bin/bash" ] || [ ! -x "$WORK/newroot/usr/bin/mv" ] || \
+       [ ! -d "$WORK/newroot/usr/lib/windowsnt" ]; then
+        log "update: bundle incomplete"
+        status error 55 "$latest" "The update bundle is not complete."
+        return
+    fi
+    if ! mv -T "$WORK/newroot/usr" /usr.new; then
+        log "update: cannot move new usr into place"
+        status error 55 "$latest" "Cannot prepare the new system."
+        return
+    fi
+
+    status installing 85 "$latest" "Installing Windowsn't $latest..."
+    sync
+    # Atomic exchange on the same filesystem: /usr becomes the new tree and
+    # /usr.new becomes the old tree. No moment without /usr.
+    if ! mv --exchange -T /usr.new /usr 2>> "$LOG"; then
+        log "update: atomic swap failed"
+        rm -rf /usr.new
+        status error 85 "$latest" "Cannot switch to the new system."
+        return
+    fi
+    rm -rf /usr.prev
+    mv /usr.new /usr.prev
+    sync
+    rm -rf "$WORK/newroot"
+    log "update: installed $latest"
+    status done 100 "$latest" "Windowsn't $latest is installed. Restart to finish."
+}
+
+status idle 0 "$(current_version)" "Ready."
+
+while true; do
+    if [ -f "$RUN/cmd" ]; then
+        cmd=$(head -n1 "$RUN/cmd" 2>/dev/null | tr -d ' \r\n')
+        rm -f "$RUN/cmd"
+        case "$cmd" in
+            check) do_check ;;
+            update) do_update ;;
+            reboot)
+                log "reboot requested"
+                sync
+                /sbin/reboot -f || /sbin/openrc-shutdown -r now
+                ;;
+            *)
+                log "unknown command: $cmd"
+                ;;
+        esac
+    fi
+    sleep 0.5
+done

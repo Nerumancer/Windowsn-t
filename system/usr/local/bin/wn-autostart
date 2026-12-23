@@ -1,0 +1,20 @@
+#!/bin/bash
+# Called from the login shell on the first virtual console.
+# Starts X and the Windowsn't session, and restarts it if it exits.
+[ "$(tty)" = "/dev/tty1" ] || exit 0
+[ -n "${DISPLAY:-}" ] && exit 0
+
+if [ -f /etc/windowsnt/live ]; then
+    # Live install environment: run the installer as root.
+    while true; do
+        startx /usr/local/bin/wn-live-session -- -nolisten tcp
+        sleep 2
+    done
+fi
+
+# Installed system: the desktop runs as the logged-in user.
+mkdir -p "$HOME/.local/share"
+while true; do
+    startx /usr/local/bin/wn-session -- -nolisten tcp >> "$HOME/.local/share/wn-x.log" 2>&1
+    sleep 2
+done

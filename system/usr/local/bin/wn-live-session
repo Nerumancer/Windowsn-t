@@ -1,0 +1,102 @@
+#!/bin/bash
+# Windowsn't live session: runs the Win32 Setup program under Wine.
+# Runs as root in the live environment.
+set -u
+PATH="/etc/eselect/wine/bin:$PATH"
+export PATH
+LIVE=/tmp/wn-live
+MEDIA=/run/wn-media
+LOG="$LIVE/session.log"
+
+mkdir -p "$LIVE" "$MEDIA"
+rm -f "$LIVE"/info.txt "$LIVE"/disks.txt "$LIVE"/answers.txt "$LIVE"/cmd "$LIVE"/progress.txt "$LIVE"/install.started
+: > "$LOG"
+exec >> "$LOG" 2>&1
+echo "=== live session $(date) ==="
+
+ARCH=$(cat /usr/lib/windowsnt/arch 2>/dev/null || echo amd64)
+VERSION=$(cat /usr/lib/windowsnt/version 2>/dev/null || echo 0.1)
+MODE=bios
+[ -d /sys/firmware/efi ] && MODE=uefi
+CPU=$(grep -m1 -i 'model name' /proc/cpuinfo | cut -d: -f2- | sed 's/^ *//')
+[ -n "$CPU" ] || CPU="unknown"
+
+# Find and mount the install media (label WNISO).
+if ! ls "$MEDIA"/*-system.tar.zst >/dev/null 2>&1; then
+    DEV=$(blkid -L WNISO 2>/dev/null | head -n1)
+    if [ -n "$DEV" ]; then
+        mount -o ro "$DEV" "$MEDIA" 2>/dev/null || true
+    fi
+fi
+if ! ls "$MEDIA"/*-system.tar.zst >/dev/null 2>&1; then
+    for d in /run/initramfs/live /run/live /live/media /run/media/* /media/*; do
+        if ls "$d"/*-system.tar.zst >/dev/null 2>&1; then
+            mount --bind "$d" "$MEDIA" 2>/dev/null || true
+            break
+        fi
+    done
+fi
+ls "$MEDIA" >> "$LOG" 2>&1 || true
+
+# List candidate disks, skipping the live medium and tiny devices.
+LIVE_DEV=$(blkid -L WNISO 2>/dev/null | head -n1)
+LIVE_DISK=""
+if [ -n "$LIVE_DEV" ]; then
+    LIVE_DISK=$(lsblk -no PKNAME "$LIVE_DEV" 2>/dev/null | head -n1)
+    [ -n "$LIVE_DISK" ] || LIVE_DISK=$(basename "$LIVE_DEV")
+fi
+: > "$LIVE/disks.txt"
+while read -r name type size model; do
+    [ "$type" = "disk" ] || continue
+    case "$name" in
+        loop*|sr*|ram*|zram*|nbd*|fd*) continue ;;
+    esac
+    [ "$name" = "$LIVE_DISK" ] && continue
+    [ "${size:-0}" -ge 1073741824 ] 2>/dev/null || continue
+    human=$(numfmt --to=iec --suffix=B "$size" 2>/dev/null || echo "$size")
+    echo "/dev/$name|$human|$model" >> "$LIVE/disks.txt"
+done < <(lsblk -dnb -o NAME,TYPE,SIZE,MODEL)
+
+{
+    echo "arch=$ARCH"
+    echo "version=$VERSION"
+    echo "mode=$MODE"
+    echo "cpu=$CPU"
+} > "$LIVE/info.txt"
+echo "disks:"; cat "$LIVE/disks.txt"
+
+# Watcher: start the installer when Setup writes answers, reboot when asked.
+(
+    while true; do
+        if [ -f "$LIVE/answers.txt" ] && [ ! -f "$LIVE/install.started" ]; then
+            touch "$LIVE/install.started"
+            /usr/local/lib/windowsnt/wn-install.sh
+        fi
+        if [ -f "$LIVE/cmd" ] && grep -q '^reboot' "$LIVE/cmd" 2>/dev/null; then
+            rm -f "$LIVE/cmd"
+            sync
+            /sbin/reboot -f
+        fi
+        sleep 0.5
+    done
+) &
+
+xsetroot -solid "#3a6ea5" 2>/dev/null || true
+
+# Wine prefix for the installer (in RAM).
+export WINEPREFIX=/tmp/wn-live/prefix
+export WINEARCH=win64
+[ "$ARCH" = "x86" ] && export WINEARCH=win32
+export WINEDEBUG=-all
+export LANG=C.UTF-8 LC_ALL=C.UTF-8
+wineboot -u >> "$LOG" 2>&1
+wineserver -w >> "$LOG" 2>&1
+
+# Put the ReactOS desktop font in the installer prefix for the classic look.
+FDIR="$WINEPREFIX/drive_c/windows/Fonts"
+mkdir -p "$FDIR"
+cp -f /usr/share/windowsnt/reactos/tahoma.ttf /usr/share/windowsnt/reactos/tahomabd.ttf "$FDIR/" 2>/dev/null || true
+
+echo "starting setup.exe"
+wine /usr/share/windowsnt/setup.exe >> "$LOG" 2>&1
+echo "setup.exe exited ($?)"

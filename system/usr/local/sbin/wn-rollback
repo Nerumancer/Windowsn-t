@@ -1,0 +1,16 @@
+#!/bin/bash
+# Switch back to the system that was installed before the last update.
+# Run as root, then reboot.
+set -u
+if [ ! -d /usr.prev ] || [ ! -x /usr.prev/bin/bash ]; then
+    echo "No previous system found in /usr.prev."
+    exit 1
+fi
+sync
+if ! mv --exchange -T /usr.prev /usr; then
+    echo "Rollback failed."
+    exit 1
+fi
+sync
+echo "The previous system is back. Rebooting..."
+/sbin/reboot -f || /sbin/openrc-shutdown -r now

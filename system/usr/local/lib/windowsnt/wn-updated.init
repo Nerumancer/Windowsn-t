@@ -1,0 +1,17 @@
+#!/sbin/openrc-run
+# OpenRC service for the Windowsn't update helper (runs as root).
+description="Windowsn't update helper"
+
+command="/usr/local/sbin/wn-updated"
+command_background="yes"
+pidfile="/run/wn-updated.pid"
+
+depend() {
+    need localmount
+    after net
+}
+
+start_pre() {
+    mkdir -p /run/wn-updated
+    chmod 1777 /run/wn-updated
+}
