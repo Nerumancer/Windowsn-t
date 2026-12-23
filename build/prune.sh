@@ -9,9 +9,15 @@ ARCH=$(cat /usr/lib/windowsnt/arch 2>/dev/null || echo amd64)
 REPO=${REPO:-$(cd "$(dirname "$0")/.." && pwd)}
 pkgs() { grep -vE '^[[:space:]]*(#|$)' "$1"; }
 
-# Strip before binutils go away.
+# Arch packages already ship stripped binaries, so strip only the ELF files of
+# our Wine build. Never strip system libraries: stripping libc while it is in
+# use broke the build root. PE .dll/.exe files are skipped by the magic check.
 echo "== stripping binaries =="
-find /usr -xdev -type f -size +4k -print0 | xargs -0 -P "$(nproc)" -n 40 sh -c '
+{
+    find /usr/lib/wine -type f 2>/dev/null
+    find /usr/bin -maxdepth 1 -type f \( -name 'wine*' -o -name 'widl' -o -name 'wmc' \
+        -o -name 'wrc' -o -name 'msidb' -o -name 'winedump' \) 2>/dev/null
+} | tr '\n' '\0' | xargs -0 -r -P "$(nproc)" -n 40 sh -c '
     for f; do
         [ "$(head -c 4 "$f" 2>/dev/null | od -An -tx1 | tr -d " \n")" = "7f454c46" ] || continue
         strip --strip-unneeded "$f" 2>/dev/null || true
