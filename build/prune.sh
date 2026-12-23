@@ -25,8 +25,8 @@ echo "== stripping binaries =="
 
 echo "== removing build-only packages =="
 # The ISO tools stay installed: mk-iso.sh runs after this script and needs
-# mksquashfs, xorriso and mtools.
-runtime="$(pkgs "$REPO/build/arch/packages.$ARCH" | tr '\n' ' ') squashfs-tools libisoburn mtools "
+# mksquashfs, xorriso, mtools, and mkisofs for the x86 ISO.
+runtime="$(pkgs "$REPO/build/arch/packages.$ARCH" | tr '\n' ' ') squashfs-tools libisoburn mtools cdrtools "
 # The base metapackage blocks removal of packages it lists as dependencies.
 pacman -Rdd --noconfirm base >/dev/null 2>&1 || true
 remove=()
@@ -103,7 +103,8 @@ find /usr -xdev -type d -name '__pycache__' -exec rm -rf {} + 2>/dev/null || tru
 rm -rf /usr/share/zoneinfo/posix /usr/share/zoneinfo/right /boot/* 2>/dev/null || true
 
 echo "== cleaning logs and caches =="
-rm -rf /var/log/* /var/cache/* /var/tmp/* /tmp/* /root/.cache /root/.bash_history 2>/dev/null || true
+# Do not wipe /tmp here: a build chroot often shares /tmp with its host.
+rm -rf /var/log/* /var/cache/* /var/tmp/* /root/.cache /root/.bash_history 2>/dev/null || true
 sync
 echo "prune done"
 du -sh /usr

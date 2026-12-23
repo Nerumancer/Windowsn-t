@@ -65,11 +65,14 @@ if [ ! -s "$ROS_DIR/explorer.exe" ] || [ ! -s "$ROS_DIR/comctl32-v6.dll" ]; then
         -extract /reactos/Fonts/Marlett.ttf "$ROS_DIR/Marlett.ttf" \
         -extract /reactos/Web/Wallpaper/Nebula.bmp "$ROS_DIR/Nebula.bmp" \
         >/dev/null 2>&1 || true
+    # The ReactOS ISO has file times in the year 2446. 32-bit user space (x86)
+    # cannot stat files with times after 2038, so reset times and modes.
+    chmod 644 "$ROS_DIR"/*
+    touch "$ROS_DIR"/*
     for f in explorer.exe shell32.dll browseui.dll shdocvw.dll shlwapi.dll comctl32.dll \
              zipfldr.dll msgina.dll comctl32-v6.dll tahoma.ttf tahomabd.ttf Marlett.ttf Nebula.bmp; do
         [ -s "$ROS_DIR/$f" ] || die "missing ReactOS file: $f"
     done
-    chmod 644 "$ROS_DIR"/*
 fi
 
 echo "== Win32 programs =="
@@ -111,10 +114,25 @@ cp -f /boot/vmlinuz-linux /usr/lib/windowsnt/boot/vmlinuz
 KVER=
 for d in /usr/lib/modules/*; do KVER=$(basename "$d"); break; done
 [ -n "$KVER" ] || die "no kernel modules in /usr/lib/modules"
-dracut --force --no-hostonly --no-hostonly-cmdline \
-    --add "dmsquash-live" \
-    --omit "network iscsi nbd fcoe znetdump nfs cifs ssh-client" \
-    /usr/lib/windowsnt/boot/initramfs.img "$KVER"
+dracut_args=(--force --no-hostonly --no-hostonly-cmdline
+    --add "dmsquash-live"
+    --omit "network iscsi nbd fcoe znetdump nfs cifs ssh-client")
+if [ "$ARCH" = x86 ]; then
+    # Arch Linux 32 has dracut 111. Its automatic "add all drivers and
+    # filesystems" step installs nothing there: the =subdir module scan
+    # returns no files and the kernel's modules.dep has relative paths.
+    # The initramfs then held only the modules dracut names itself: no ext4,
+    # so an installed system stopped at "Failed to mount /sysroot". Name the
+    # drivers the installed system needs. Some of them (ahci, sd_mod, nvme,
+    # xhci/ehci/ohci/uhci) are built into the Arch Linux 32 kernel; dracut
+    # accepts those names and installs the modules that do exist.
+    x86_drivers="sd_mod sr_mod sg ahci libahci ata_piix ata_generic pata_acpi nvme nvme_core"
+    x86_drivers+=" usb-storage uas xhci-pci xhci-hcd ehci-pci ehci-hcd ohci-pci ohci-hcd uhci-hcd"
+    x86_drivers+=" virtio_blk virtio_scsi virtio_pci vfat exfat ntfs3 isofs udf squashfs overlay loop"
+    x86_drivers+=" hid_generic usbhid"
+    dracut_args+=(--filesystems "ext4" --add-drivers "$x86_drivers")
+fi
+dracut "${dracut_args[@]}" /usr/lib/windowsnt/boot/initramfs.img "$KVER"
 ls -lh /usr/lib/windowsnt/boot/
 
 echo "== trim =="

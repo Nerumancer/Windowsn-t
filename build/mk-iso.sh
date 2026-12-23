@@ -72,8 +72,43 @@ cp -f /etc/windowsnt/grub-live.cfg "$ISO/boot/grub/grub.cfg"
 (cd "$ISO" && sha256sum LiveOS/squashfs.img "$NAME-system.tar.zst" usr/lib/windowsnt/boot/* > SHA256SUMS.media)
 
 echo "== ISO =="
-# amd64: BIOS + UEFI. x86: BIOS only (Arch Linux 32 grub has no EFI platform).
-grub-mkrescue -o "$OUT/$NAME.iso" "$ISO" -- -volid WNISO 2>&1 | tail -3
+# amd64: BIOS + UEFI, made by grub-mkrescue with xorriso.
+# x86: BIOS only. The 32-bit xorriso 1.5.8 crashes with SIGSEGV when it
+# starts to write the image, so grub-mkrescue calls a small wrapper instead.
+# The wrapper keeps grub-mkrescue's files (GRUB modules and eltorito.img) and
+# writes the BIOS El Torito ISO with cdrtools mkisofs.
+if [ "$ARCH" = x86 ]; then
+    WRAP=$(mktemp "$OUT/grub-xorriso.XXXXXX")
+    cat > "$WRAP" << 'EOF'
+#!/bin/bash
+# Called by grub-mkrescue in place of xorriso. The -help probe goes to the
+# real xorriso so grub-mkrescue finds its features. mkisofs makes the image.
+if [ "$1" = "-as" ] && [ "$2" = "mkisofs" ] && [ "$3" = "-help" ]; then
+    exec /usr/bin/xorriso "$@"
+fi
+grubdir=
+for a in "$@"; do
+    case "$a" in */grub.*) grubdir=$a ;; esac
+done
+[ -n "$grubdir" ] || { echo "no grub directory in the xorriso arguments" >&2; exit 1; }
+stage="$WN_GRUB_STAGE"
+rm -rf "$stage"
+mkdir -p "$stage"
+cp -a "$grubdir"/. "$stage"/
+cp -a "$WN_ISO_TREE"/. "$stage"/
+# BIOS only: leave out the EFI and HFS+ files that grub-mkrescue prepares.
+rm -rf "$stage/efi" "$stage/efi.img" "$stage/System" "$stage/mach_kernel" "$stage/.disk"
+exec mkisofs -quiet -r -J -joliet-long -l -iso-level 3 -V "$WN_VOLID" \
+    -b boot/grub/i386-pc/eltorito.img -no-emul-boot -boot-load-size 4 -boot-info-table \
+    -o "$WN_ISO_OUT" "$stage"
+EOF
+    chmod 755 "$WRAP"
+    WN_GRUB_STAGE="$OUT/stage" WN_ISO_TREE="$ISO" WN_ISO_OUT="$OUT/$NAME.iso" WN_VOLID=WNISO \
+        grub-mkrescue --xorriso="$WRAP" -o "$OUT/$NAME.iso" "$ISO" -- -volid WNISO 2>&1 | tail -3
+    rm -rf "$OUT/stage" "$WRAP"
+else
+    grub-mkrescue -o "$OUT/$NAME.iso" "$ISO" -- -volid WNISO 2>&1 | tail -3
+fi
 ls -lh "$OUT/$NAME.iso"
 
 (cd "$OUT" && sha256sum "$NAME.iso" "$NAME-system.tar.zst" > SHA256SUMS && cat SHA256SUMS)
