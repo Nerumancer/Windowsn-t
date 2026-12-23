@@ -125,7 +125,7 @@ static void refresh_ui(void)
         busy = 1;
         percent = gPercent;
         snprintf(text, sizeof(text), "Downloading Windowsn't %s... %d%%",
-                 Latest[0] ? gLatest : "", gPercent);
+                 gLatest[0] ? gLatest : "", gPercent);
     } else if (!strcmp(gState, "verifying")) {
         busy = 1;
         percent = gPercent > 0 ? gPercent : 40;
@@ -320,7 +320,7 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
                            WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
                            x, y, 340, 240, NULL, NULL, hi, NULL);
     if (!hwnd) return 1;
-    ShowWindow(hwnd, SY_SHOW);
+    ShowWindow(hwnd, SW_SHOW);
     UpdateWindow(hwnd);
 
     while (GetMessage(&msg, NULL, 0, 0) > 0) {
