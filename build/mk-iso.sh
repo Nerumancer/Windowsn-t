@@ -14,6 +14,13 @@ ISO="$OUT/iso"
 rm -rf "$OUT"
 mkdir -p "$ISO/LiveOS" "$ISO/boot/grub" "$ISO/usr/lib/windowsnt/boot"
 
+# Undo live tweaks from a previous run so the bundle stays clean.
+rm -rf /etc/systemd/system/getty@tty1.service.d
+rm -f /etc/systemd/system/getty.target.wants/serial-getty@ttyS0.service \
+    /etc/systemd/system/getty.target.wants/getty@tty1.service \
+    /root/.bash_profile /etc/hostname /etc/windowsnt/live
+if [ -f /etc/machine-id ]; then echo uninitialized > /etc/machine-id; fi
+
 echo "== system bundle =="
 # The bundle holds the installed system: no /home, /root, /var, /boot and no
 # runtime directories. The installer unpacks it to the target disk; the updater
@@ -35,7 +42,14 @@ cat > /etc/systemd/system/getty@tty1.service.d/autologin.conf << 'EOF'
 ExecStart=
 ExecStart=-/sbin/agetty -o '-p -f -- \\u' --noclear --autologin root %I $TERM
 EOF
+# The getty generator starts getty@tty1 only when /dev/console is a virtual
+# terminal. With console=ttyS0 last it is the serial port, so enable tty1
+# (for the autologin desktop) and the serial port explicitly.
+ln -sf /usr/lib/systemd/system/getty@.service /etc/systemd/system/getty.target.wants/getty@tty1.service
 ln -sf /usr/lib/systemd/system/serial-getty@.service /etc/systemd/system/getty.target.wants/serial-getty@ttyS0.service
+# No machine-id means the systemd-firstboot wizard would grab the console.
+printf '0123456789abcdef0123456789abcdef\n' > /etc/machine-id
+ln -sf /dev/null /etc/systemd/system/systemd-firstboot.service
 cat > /root/.bash_profile << 'EOF'
 if [ -x /usr/local/bin/wn-autostart ]; then
     /usr/local/bin/wn-autostart

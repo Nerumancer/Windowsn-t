@@ -86,6 +86,8 @@ export WINEPREFIX=/tmp/wn-live/prefix
 export WINEARCH=win64
 [ "$ARCH" = "x86" ] && export WINEARCH=win32
 export WINEDEBUG=-all
+# No wine-mono / wine-gecko download prompts while the prefix is created.
+export WINEDLLOVERRIDES="mscoree,mshtml="
 export LANG=C.UTF-8 LC_ALL=C.UTF-8
 wineboot -u >> "$LOG" 2>&1
 wineserver -w >> "$LOG" 2>&1
