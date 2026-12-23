@@ -125,7 +125,7 @@ static void refresh_ui(void)
         busy = 1;
         percent = gPercent;
         snprintf(text, sizeof(text), "Downloading Windowsn't %s... %d%%",
-                 gLatest[0] ? gLatest : "", gPercent);
+                 Latest[0] ? gLatest : "", gPercent);
     } else if (!strcmp(gState, "verifying")) {
         busy = 1;
         percent = gPercent > 0 ? gPercent : 40;
@@ -192,7 +192,10 @@ static void poll_status(void)
         if (!kv_get(buf, "state", gState, sizeof(gState))) strcpy(gState, "idle");
         if (!kv_get(buf, "message", gMessage, sizeof(gMessage))) gMessage[0] = 0;
         if (!kv_get(buf, "latest", gLatest, sizeof(gLatest))) gLatest[0] = 0;
-        if (!kv_get(buf, "progress", buf, 16)) {} else gPercent = atoi(buf);
+        {
+            char pct[16];
+            if (kv_get(buf, "progress", pct, sizeof(pct))) gPercent = atoi(pct);
+        }
     } else {
         strcpy(gState, "");
         gMessage[0] = 0;
@@ -317,7 +320,7 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
                            WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
                            x, y, 340, 240, NULL, NULL, hi, NULL);
     if (!hwnd) return 1;
-    ShowWindow(hwnd, SW_SHOW);
+    ShowWindow(hwnd, SY_SHOW);
     UpdateWindow(hwnd);
 
     while (GetMessage(&msg, NULL, 0, 0) > 0) {

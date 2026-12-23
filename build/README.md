@@ -135,11 +135,11 @@ It needs `qemu-system-x86_64`, `magick` (ImageMagick) and KVM.
 
 ## Known gaps
 
-- No full Arch or Arch Linux 32 build has been run yet. The scripts are
-  written but no ISO has been built, installed or booted.
+- The `amd64` test ISO for 0.1 is built and boots in QEMU (BIOS): live install and
+  first boot of the installed system work. No UEFI boot test and no real-hardware
+  test.
 - The x86 target has never been built in any form.
-- The Start menu does not open yet: `wn-shell-setup` runs `regsvr32` on the
-  ReactOS shell DLLs, but the Start Menu COM class is not registered when the
-  script runs. Registering by hand with the `regsvr32.exe` native overrides
-  active in the same wineserver session did work.
+- Folder windows of the ReactOS shell and the desktop right-click menu are not
+  checked yet.
+- The full update path (one GitHub release to the next) is not tested yet.
 - Wine is the slow part of the build. Most of the build time is one `make`.
