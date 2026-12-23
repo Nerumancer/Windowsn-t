@@ -18,6 +18,7 @@ mkdir -p "$ISO/LiveOS" "$ISO/boot/grub" "$ISO/usr/lib/windowsnt/boot"
 rm -rf /etc/systemd/system/getty@tty1.service.d
 rm -f /etc/systemd/system/getty.target.wants/serial-getty@ttyS0.service \
     /etc/systemd/system/getty.target.wants/getty@tty1.service \
+    /etc/systemd/system/systemd-firstboot.service \
     /root/.bash_profile /etc/hostname /etc/windowsnt/live
 if [ -f /etc/machine-id ]; then echo uninitialized > /etc/machine-id; fi
 

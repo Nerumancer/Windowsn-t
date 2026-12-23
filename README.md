@@ -53,14 +53,15 @@ There is no Linux desktop environment. Xorg only draws. Wine's ReactOS shell is 
 
 The release is a bootable **ISO** per target, not a multi-gigabyte one.
 
-- **Install ISO (`x86` and `amd64`):** one ISO file per target. The `amd64` ISO is 1.7 GB and the system bundle is about 800 MB (Wine is large). It boots from a USB stick or a CD/DVD. The same file works in both cases. It holds the retro graphical installer and the trimmed system bundle, so the install needs no network. The installer checks that the target fits the CPU, the user picks a disk, clicks Install, and the rest uses good defaults.
+- **Install ISO (`x86` and `amd64`):** one ISO file per target. The `amd64` ISO is 1.7 GB and the system bundle is about 800 MB (Wine is large). It boots from a USB stick or a CD/DVD. The same file works in both cases. It holds the retro graphical installer and the trimmed system bundle, so the install needs no network. The installer shows the CPU model and lists the disks, the user picks a disk, clicks Install, and the rest uses good defaults.
 - **Boot support:** the `amd64` ISO boots on BIOS and UEFI machines. The `x86` ISO boots on BIOS machines, which is what early 32-bit hardware uses.
 - **System bundle in the release:** the same trimmed system as an archive. The updater desklet uses it.
 - **Tiny project repo:** build scripts, package lists, patches, installer source, updater source, and shell glue.
 
 The fast computer builds the ISOs with pacman and one Wine compile per target, and publishes them as GitHub Releases. The laptops only download the ISO or copy it to a USB stick. Sizes of the first `amd64` build: ISO 1.7 GB, system bundle 0.8 GB, installed `/usr` about 1.8 GB.
 
-## Trimmed to the bone
+##
+Trimmed to the bone
 
 The target system never compiles anything, so it does not need a compiler or a package manager. We leave those out, and also:
 
@@ -77,11 +78,11 @@ Binaries are stripped. The goal is a few hundred megabytes, not a gigabyte. That
 The system updates itself from GitHub Releases of this repository.
 
 - **Windowsn't Update** is a small Win32 desklet on the Wine desktop. It looks like an old Windows Update window. It ships already installed on the desktop.
-- It checks the latest GitHub release when clicked, and on a schedule.
-- When a new version exists, it shows the version and the release notes. One click starts the update.
+- It checks the latest GitHub release when you click Check for updates.
+- When a new version exists, it shows the version. One click starts the update.
 - The front end downloads and verifies the new system bundle from the release. A small Linux helper with root rights (`wn-updated.service`) swaps the system files. User files in the home folder stay.
 - Updates replace the whole system: Linux base, kernel, Xorg, Wine, the ReactOS shell, and the updater itself. Not only one app.
-- The old system stays available, so a bad update can roll back.
+- The old system stays available as `/usr.prev`, so a bad update can be rolled back with the root command `wn-rollback`.
 
 ## Plan
 
@@ -95,7 +96,7 @@ The system updates itself from GitHub Releases of this repository.
 - [x] Put a terminal and `fastfetch` on the desktop. (The xterm launchers work in the old amd64 test desktop. `fastfetch` itself was not seen running yet.)
 - [ ] Write the updater desklet and its root helper. Test the full update path from one test release to the next. (Source written; systemd unit added; update path not tested.)
 - [x] Write the graphical installer. (Tested on the amd64 live ISO in QEMU: welcome, disk list, name page, progress, done. It installs to the chosen disk.)
-- [x] Build the bootable install ISO for `amd64`, with the installer and the trimmed bundle inside. (- [ ] `x86` ISO: not built.)
+- [x] Build the bootable install ISO for `amd64`, with the installer and the trimmed bundle inside. (Not done: `x86` ISO.)
 - [ ] Test both ISOs in a virtual machine and on real hardware when possible. (amd64 in QEMU, BIOS only: live boot, install and first boot of the installed system done. UEFI boot and real hardware not tested.)
 - [ ] When the system is ready to test, tag release **0.1** and publish the ISOs and system bundles on GitHub Releases.
 - [ ] Optional polish: Start menu entries, icons, retro wallpaper, boot splash.
@@ -108,7 +109,7 @@ The system updates itself from GitHub Releases of this repository.
 - **Release format:** bootable ISO, one per target, for USB sticks and CD/DVD. Offline install, with the trimmed system bundle inside the ISO. Release also carries the system bundle archive for the updater.
 - **Ease of use:** graphical installer with good defaults. Install in a few clicks. No compiling on the target.
 - **Size:** trimmed hard; no compiler, no package manager, no docs on the target. Target: a few hundred megabytes.
-- **Installer:** graphical, retro styled, acts like an old Windows Setup. It checks the target against the CPU and defaults to the matching one.
+- **Installer:** graphical, retro styled, acts like an old Windows Setup. It shows the CPU model and the disks, and uses defaults that match the target.
 - **Updates:** `Windowsn't Update`, a Win32 desklet on the Wine desktop, plus a small root helper (`wn-updated.service`). It checks and installs from GitHub Releases, keeps home files, and keeps the old system for rollback.
 - **First release:** 0.1, when the system is ready to test. Assets: `x86` ISO, `amd64` ISO, and the system bundles.
 - **Display:** Xorg, not Mutter. Mutter is heavy for old hardware.
@@ -129,7 +130,7 @@ What was built and tested on the Arch Linux `amd64` base (December 2026):
 - The installed system boots with GRUB, logs in as `user` on `tty1`, starts X and the ReactOS desktop. The desktop shows the ReactOS icons (My Computer, My Documents, ...), the terminal launchers, the taskbar with the Start button, and the **Windowsn't Update** desklet window.
 - `wn-updated.service`, `dhcpcd`, the machine ID and the masked first-boot wizard are correct in the installed system.
 - The Start menu opens (Programs, Documents, Settings, Search, Run..., Log Off, Shut Down).
-- The updater desklet shows "Ready". The full update from one release to the next is not tested yet.
+- The updater desklet shows "Ready". The full update from one release to the next is not tested yet. Two bugs found by an audit were fixed in the source after the test ISO was built: the update helper could not extract asset URLs from the GitHub JSON, and the desklet could not read the progress value.
 
 Not done yet:
 
