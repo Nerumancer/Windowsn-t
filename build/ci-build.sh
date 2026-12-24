@@ -21,15 +21,25 @@ OUT=$(cd "$OUT" && pwd)
 # caller can pick a disk with enough free space.
 WORK=$(mktemp -d "$OUT/.work.XXXXXX")
 cleanup() {
-    # Unmount from the inside out with lazy unmounts: helper daemons started
-    # in a chroot (gpg-agent from pacman-key) can keep /proc and /dev busy.
+    # Lazy-unmount every mount below $WORK, deepest path first. Helper daemons
+    # started in a chroot (gpg-agent from pacman-key) can keep /proc and /dev
+    # busy. Never rm a tree that still has mounts: /dev is a bind mount, so rm
+    # would delete the host's device nodes.
     local m
-    for m in "$WORK/root.x86_64/srv/wn-x86/sys" "$WORK/root.x86_64/srv/wn-x86/proc" "$WORK/root.x86_64/srv/wn-x86/dev" \
-             "$WORK/root.x86_64/sys" "$WORK/root.x86_64/proc" "$WORK/root.x86_64/dev" \
-             "$WORK/root.x86_64"; do
-        [ -d "$m" ] || continue
+    {
+        awk -v w="$WORK" '$5 == w || index($5, w "/") == 1 { print $5 }' /proc/self/mountinfo 2>/dev/null || true
+        findmnt -rn -o TARGET -R "$WORK" 2>/dev/null || true
+        printf '%s\n' \
+            "$WORK/root.x86_64/srv/wn-x86/sys" "$WORK/root.x86_64/srv/wn-x86/proc" "$WORK/root.x86_64/srv/wn-x86/dev" \
+            "$WORK/root.x86_64/sys" "$WORK/root.x86_64/proc" "$WORK/root.x86_64/dev" "$WORK/root.x86_64"
+    } | awk 'NF' | awk '{ print length, $0 }' | sort -rn | cut -d' ' -f2- |
+    while IFS= read -r m; do
         umount -l "$m" 2>/dev/null || true
     done
+    if [ -n "$(awk -v w="$WORK" '$5 == w || index($5, w "/") == 1 { print $5 }' /proc/self/mountinfo 2>/dev/null)" ]; then
+        echo "warning: mounts remain under $WORK; leaving it in place" >&2
+        return 0
+    fi
     rm -rf "$WORK" 2>/dev/null || true
 }
 trap cleanup EXIT
@@ -50,14 +60,15 @@ Server = https://mirror.rackspace.com/archlinux/$repo/os/$arch
 Server = https://mirrors.kernel.org/archlinux/$repo/os/$arch
 Server = https://mirror.leaseweb.net/archlinux/$repo/os/$arch
 EOF
+# pacman's CheckSpace (on in the stock pacman.conf) needs the chroot root to
+# be a mount point, or it cannot find the mount of /var/cache/pacman and stops
+# with "could not determine cachedir mount point". Bind the root onto itself
+# first, as arch-chroot does: the bind hides the mounts below it, so /dev,
+# /proc and /sys must be mounted on top afterwards.
+mount --bind "$BOOT" "$BOOT"
 mount --rbind /dev "$BOOT/dev"
 mount -t proc proc "$BOOT/proc"
 mount -t sysfs sys "$BOOT/sys"
-# pacman's CheckSpace (on in the stock pacman.conf) needs the chroot root to
-# be a mount point, or it cannot find the mount of /var/cache/pacman and stops
-# with "could not determine cachedir mount point". Bind the root onto itself,
-# as arch-chroot does.
-mount --bind "$BOOT" "$BOOT"
 cp -a "$REPO" "$BOOT/repo"
 
 if [ "$ARCH" = amd64 ]; then
