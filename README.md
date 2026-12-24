@@ -6,7 +6,7 @@ It is built on Arch Linux and Arch Linux 32, so the base system is installed fro
 binary packages, not compiled.
 It is a small tribute to [loss32](https://loss32.org/): cursed, funny, and easy to install on old laptops.
 
-First planned test release: **0.1**, as bootable ISO files.
+First test release: **0.1**, as bootable ISO files. It is published on [GitHub Releases](https://github.com/Nerumancer/Windowsn-t/releases/tag/v0.1).
 
 ## What you see
 
@@ -97,7 +97,7 @@ The system updates itself from GitHub Releases of this repository.
 - [x] Write the graphical installer. (Tested on the amd64 live ISO in QEMU: welcome, disk list, name page, progress, done. It installs to the chosen disk.)
 - [x] Build the bootable install ISOs for `amd64` and `x86`, with the installer and the trimmed bundle inside. (GitHub Actions builds both: `.github/workflows/release.yml`.)
 - [ ] Test both ISOs in a virtual machine and on real hardware when possible. (Both ISOs in QEMU, BIOS only: live boot, install and first boot of the installed system done. UEFI boot and real hardware not tested.)
-- [x] When the system is ready to test, tag release **0.1** and publish the ISOs and system bundles on GitHub Releases. (GitHub Actions builds the files and uploads them to the `v0.1` release.)
+- [x] When the system is ready to test, tag release **0.1** and publish the ISOs and system bundles on GitHub Releases. (GitHub Actions builds the files from tag `v0.1` and uploads them to the `v0.1` release.)
 - [ ] Optional polish: Start menu entries, icons, retro wallpaper, boot splash.
 
 ## Decisions so far
@@ -119,7 +119,7 @@ The system updates itself from GitHub Releases of this repository.
 
 ## Status
 
-Release **0.1** is built by GitHub Actions (`.github/workflows/release.yml`) and published on GitHub Releases with five assets: `windowsnt-0.1-amd64.iso`, `windowsnt-0.1-x86.iso`, `windowsnt-0.1-amd64-system.tar.zst`, `windowsnt-0.1-x86-system.tar.zst` and `SHA256SUMS`.
+Release **0.1** is built by GitHub Actions (`.github/workflows/release.yml`) and published on GitHub Releases with five assets: `windowsnt-0.1-amd64.iso`, `windowsnt-0.1-x86.iso`, `windowsnt-0.1-amd64-system.tar.zst`, `windowsnt-0.1-x86-system.tar.zst` and `SHA256SUMS`. Tag `v0.1` points at the released source.
 
 What was built and tested (December 2026):
 
@@ -128,13 +128,13 @@ What was built and tested (December 2026):
 - The installed `amd64` system boots with GRUB, logs in as `user` on `tty1`, starts X and the ReactOS desktop. The desktop shows the ReactOS icons (My Computer, My Documents, ...), the terminal launchers, the taskbar with the Start button, and the **Windowsn't Update** desklet window. The Start menu opens (Programs, Documents, Settings, Search, Run..., Log Off, Shut Down).
 - `x86` (Arch Linux 32 base): the same steps make the ISO (1.6 GB) and the system bundle. QEMU (BIOS, virtio disk): the ISO boots to the setup wizard and installs to the disk. The installed system boots with GRUB to the ReactOS desktop.
 - `wn-updated.service`, `dhcpcd`, the machine ID and the masked first-boot wizard are correct in the installed `amd64` system. The updater desklet shows "Ready".
-- Two bugs found by an audit were fixed in the source after the `amd64` test ISO was built: the update helper could not extract asset URLs from the GitHub JSON, and the desklet could not read the progress value. The release files come from the fixed source.
+- Two bugs found by an audit were fixed in the source after the `amd64` test ISO was built: the update helper could not extract asset URLs from the GitHub JSON, and the desklet could not read the progress value. The release files come from the fixed source and were built by CI; they were not boot-tested.
 
 Not done yet:
 
 - No UEFI boot test and no real-hardware test.
 - Folder windows of the ReactOS shell and the desktop right-click menu are not checked.
-- The full update from one release to the next is not tested.
+- The full update from one release to the next is not tested. The updater desklet (Check for updates) and the update helper were not run on the release files.
 - The Shut Down and Restart entries in the ReactOS Start menu do not stop or restart the Linux system. On the `x86` test, Restart closed the updater window and the desktop stayed up.
 - The `amd64` ISO is 1.7 GB and the `x86` ISO is 1.6 GB, not a few hundred megabytes. Most of it is Wine.
 

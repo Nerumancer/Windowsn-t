@@ -28,7 +28,6 @@ cleanup() {
     local m
     {
         awk -v w="$WORK" '$5 == w || index($5, w "/") == 1 { print $5 }' /proc/self/mountinfo 2>/dev/null || true
-        findmnt -rn -o TARGET -R "$WORK" 2>/dev/null || true
         printf '%s\n' \
             "$WORK/root.x86_64/srv/wn-x86/sys" "$WORK/root.x86_64/srv/wn-x86/proc" "$WORK/root.x86_64/srv/wn-x86/dev" \
             "$WORK/root.x86_64/sys" "$WORK/root.x86_64/proc" "$WORK/root.x86_64/dev" "$WORK/root.x86_64"

@@ -28,9 +28,17 @@ pacman -Syu --noconfirm
 cd /repo && bash build/build.sh amd64 0.1
 ```
 
-Without `arch-chroot`, mount `/proc`, `/sys` and `/dev` into `root.x86_64`
-and use `chroot` instead. Copy `/srv/wn-amd64/root.x86_64/tmp/wn-iso/` out
-before deleting the root.
+The bootstrap ships an empty `root.x86_64/etc/pacman.d/mirrorlist`. Before the
+first `pacman` call, write at least one line such as
+`Server = https://geo.mirror.pkgbuild.com/$repo/os/$arch` into it (and copy
+`/etc/resolv.conf` into the root if DNS does not work there).
+
+Without `arch-chroot`, bind the root onto itself first
+(`mount --bind root.x86_64 root.x86_64`), then mount `/proc`, `/sys` and
+`/dev` into `root.x86_64`, and use `chroot` instead. The bind hides the mounts
+below it, so it must come first; pacman's CheckSpace needs the chroot root to
+be a mount point. Copy `/srv/wn-amd64/root.x86_64/tmp/wn-iso/` out before
+deleting the root.
 
 ### x86 (Arch Linux 32, i686)
 
@@ -154,15 +162,17 @@ system bundle out.
 The workflow starts on a `v*` tag push, or by hand (Actions → Release → Run
 workflow) with a `tag` input. The two build jobs upload the ISO and the system
 bundle to the release with that tag. A last job writes `SHA256SUMS` from the
-checksums of all four files. The release must exist before the upload.
+checksums of all four files. The release must exist before the upload. The
+0.1 release files were built from tag `v0.1`.
 
 ## Known gaps
 
-- The `amd64` ISO is built and tested in QEMU (BIOS): live install and first
-  boot of the installed system work. The CI build uses the same script. No
-  UEFI boot test and no real-hardware test.
-- The `x86` ISO is built and tested in QEMU (BIOS): live boot, install and
-  first boot of the installed system work. No real-hardware test.
+- Local builds from source slightly earlier than the release (`build/build.sh`
+  directly, not `build/ci-build.sh`) were tested in QEMU (BIOS): live boot,
+  install and first boot of the installed system work on both targets. The
+  CI-built release files were not boot-tested. No UEFI boot test and no
+  real-hardware test.
+- The updater desklet and the update helper were not run on the release files.
 - Folder windows of the ReactOS shell and the desktop right-click menu are not
   checked yet.
 - The full update path (one GitHub release to the next) is not tested yet.

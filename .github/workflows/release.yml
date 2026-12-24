@@ -53,7 +53,7 @@ jobs:
         run: |
           ver="${TAG#v}"
           sudo -E bash build/ci-build.sh "$ARCH" "$ver" "$OUT"
-          sudo chown -R "$(id -u):$(id -g)" "$OUT"
+          sudo chown "$(id -u):$(id -g)" "$OUT"/windowsnt-*
           ls -lh "$OUT"
           (cd "$OUT" && sha256sum "windowsnt-$ver-$ARCH.iso" "windowsnt-$ver-$ARCH-system.tar.zst" > "sums-$ARCH.txt")
           cat "$OUT/sums-$ARCH.txt"
